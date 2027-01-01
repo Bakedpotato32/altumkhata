@@ -1,93 +1,151 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { ShieldCheck, TrendingUp, Wallet, ArrowUpRight } from 'lucide-react';
+import { ShieldCheck, TrendingUp, TrendingDown, Wallet, Sparkles } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { useTheme } from '../context/ThemeContext';
 import { formatCurrency } from '../utils/whatsapp';
+import { springs } from '../utils/motion';
+import { triggerHaptic } from '../utils/haptics';
 
-export const HeroMetricCard = ({ totalReceivables, todayCollected, activeCount, onShowSummary }) => {
-  const { t } = useLanguage();
-  const [animatedTotal, setAnimatedTotal] = useState(0);
+/**
+ * Clean, focused iOS 26 Liquid Glass Hero Deck.
+ * No redundant nav-bar buttons (Reports/Khata/Settings live in the bottom dock).
+ */
+export const HeroMetricCard = ({
+  totalReceivables = 0,
+  totalPayables = 0,
+  todayCollected = 0,
+  todayGiven = 0,
+  activeCount = 0
+}) => {
+  const { t, lang } = useLanguage();
+  const { hideBalances } = useTheme();
+  const [mode, setMode] = useState('receivable');
 
-  // Smooth rolling metric counter using requestAnimationFrame
+  const targetValue = mode === 'payable' && totalPayables > 0 ? totalPayables : totalReceivables;
+  const [animatedTotal, setAnimatedTotal] = useState(targetValue);
+  const prevRef = useRef(targetValue);
+
   useEffect(() => {
-    let startTimestamp = null;
-    const duration = 900;
-    const startVal = animatedTotal;
-    const endVal = totalReceivables;
+    const startVal = prevRef.current;
+    const endVal = targetValue;
+    prevRef.current = endVal;
 
-    const step = (timestamp) => {
-      if (!startTimestamp) startTimestamp = timestamp;
-      const progress = Math.min((timestamp - startTimestamp) / duration, 1);
-      const easeProgress = 1 - Math.pow(1 - progress, 3);
-      setAnimatedTotal(Math.floor(startVal + (endVal - startVal) * easeProgress));
+    let startTs = null;
+    let rafId = null;
+    const duration = 680;
 
-      if (progress < 1) {
-        window.requestAnimationFrame(step);
-      }
+    const step = (ts) => {
+      if (!startTs) startTs = ts;
+      const progress = Math.min((ts - startTs) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setAnimatedTotal(Math.round(startVal + (endVal - startVal) * eased));
+      if (progress < 1) rafId = window.requestAnimationFrame(step);
     };
 
-    window.requestAnimationFrame(step);
-  }, [totalReceivables]);
+    rafId = window.requestAnimationFrame(step);
+    return () => rafId && window.cancelAnimationFrame(rafId);
+  }, [targetValue]);
+
+  const blurClass = hideBalances ? 'balance-hidden' : 'balance-visible';
+  const todayVolume = todayCollected + todayGiven;
+  const collectionRate = todayVolume > 0 ? Math.round((todayCollected / todayVolume) * 100) : 0;
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 15 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4 }}
-      className="relative overflow-hidden rounded-3xl p-6 bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-700 text-white shadow-2xl shadow-indigo-500/25 border border-white/20"
+      transition={springs.pop}
+      className={`relative overflow-hidden rounded-[2rem] p-5 text-white glass-sheen border border-white/35 shadow-[0_20px_44px_-14px_rgba(37,99,235,0.48)] ${
+        mode === 'payable' && totalPayables > 0
+          ? 'bg-gradient-to-br from-violet-600 via-purple-600 to-indigo-700'
+          : 'bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-700'
+      }`}
     >
-      {/* Background ambient circular gradients */}
-      <div className="absolute -top-12 -right-12 w-44 h-44 rounded-full bg-white/10 blur-2xl pointer-events-none" />
-      <div className="absolute -bottom-10 -left-10 w-36 h-36 rounded-full bg-indigo-400/20 blur-xl pointer-events-none" />
+      <div className="absolute -top-14 -right-14 w-48 h-48 rounded-full bg-sky-300/25 blur-2xl pointer-events-none" />
+      <div className="absolute -bottom-16 -left-12 w-44 h-44 rounded-full bg-fuchsia-400/20 blur-2xl pointer-events-none" />
 
-      {/* Top Status Bar matching AltumStamp Studio */}
-      <div className="flex items-center justify-between mb-5">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-xs font-semibold text-blue-100 tracking-wide">
+      {/* Top Row: Status + Receivable/Payable toggle (only if suppliers exist) */}
+      <div className="flex items-center justify-between gap-2 mb-4 relative z-10">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/16 backdrop-blur-md border border-white/25 text-[11px] font-bold text-blue-50">
           <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" />
           <span>{t.heroBadge}</span>
         </div>
-        <button
-          onClick={onShowSummary}
-          className="text-xs font-semibold text-indigo-100 hover:text-white flex items-center gap-1 transition-colors"
-        >
-          {t.reports} <ArrowUpRight className="w-3.5 h-3.5" />
-        </button>
+
+        {totalPayables > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic('selection');
+              setMode((m) => (m === 'receivable' ? 'payable' : 'receivable'));
+            }}
+            className="px-2.5 py-1 rounded-full bg-white/18 hover:bg-white/26 border border-white/25 text-[10px] font-extrabold text-white active:scale-95 transition-transform"
+          >
+            {mode === 'receivable'
+              ? lang === 'hi' ? 'सप्लायर देखें' : 'Payables'
+              : lang === 'hi' ? 'ग्राहक देखें' : 'Receivables'}
+          </button>
+        )}
       </div>
 
-      {/* Main Metric Title & Counter */}
-      <div className="mb-6">
-        <p className="text-xs font-medium uppercase tracking-wider text-indigo-200 mb-1">
-          {t.totalReceivables}
+      {/* Main Amount */}
+      <div className="mb-4 relative z-10">
+        <p className="text-xs font-semibold text-indigo-100/90 mb-1">
+          {mode === 'payable' && totalPayables > 0 ? t.totalPayables : t.totalReceivables}
         </p>
-        <div className="flex items-baseline gap-1">
-          <span className="text-4xl font-extrabold tracking-tight">
-            {formatCurrency(animatedTotal)}
-          </span>
+        <div className={`text-[2.45rem] leading-none font-black tracking-tight tabular-nums ${blurClass}`}>
+          {formatCurrency(animatedTotal)}
+        </div>
+        <div className="flex items-center gap-1.5 mt-2 text-[11px] font-semibold text-indigo-100/85">
+          <Wallet className="w-3.5 h-3.5 text-sky-200" />
+          <span className="tabular-nums">{activeCount}</span>
+          <span>{t.netActiveCustomers}</span>
         </div>
       </div>
 
-      {/* Inner Two Frosted Pill Badges */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-2xl p-3.5 bg-white/10 backdrop-blur-md border border-white/15 flex flex-col justify-between">
-          <div className="flex items-center justify-between text-indigo-200 mb-1">
-            <span className="text-[11px] font-medium">{t.todayCollected}</span>
-            <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
+      {/* Today's Split Frosted Pills */}
+      <div className="grid grid-cols-2 gap-2.5 relative z-10">
+        <div className="rounded-2xl p-3 bg-white/12 backdrop-blur-md border border-white/20">
+          <div className="flex items-center justify-between text-emerald-100 mb-0.5">
+            <span className="text-[10px] font-bold">{t.todayCollected}</span>
+            <TrendingUp className="w-3.5 h-3.5 text-emerald-300" />
           </div>
-          <span className="text-lg font-bold text-emerald-300">
+          <span className={`text-base font-black text-emerald-200 tabular-nums ${blurClass}`}>
             {formatCurrency(todayCollected)}
           </span>
         </div>
 
-        <div className="rounded-2xl p-3.5 bg-white/10 backdrop-blur-md border border-white/15 flex flex-col justify-between">
-          <div className="flex items-center justify-between text-indigo-200 mb-1">
-            <span className="text-[11px] font-medium">{t.netActiveCustomers}</span>
-            <Wallet className="w-3.5 h-3.5 text-sky-300" />
+        <div className="rounded-2xl p-3 bg-white/12 backdrop-blur-md border border-white/20">
+          <div className="flex items-center justify-between text-rose-100 mb-0.5">
+            <span className="text-[10px] font-bold">{t.todayGiven}</span>
+            <TrendingDown className="w-3.5 h-3.5 text-rose-300" />
           </div>
-          <span className="text-lg font-bold text-white">
-            {activeCount} <span className="text-xs font-normal text-indigo-200">खाते</span>
+          <span className={`text-base font-black text-rose-200 tabular-nums ${blurClass}`}>
+            {formatCurrency(todayGiven)}
           </span>
         </div>
       </div>
+
+      {/* Today Recovery Bar */}
+      {todayVolume > 0 && (
+        <div className="mt-3 relative z-10">
+          <div className="flex items-center justify-between text-[10px] font-bold text-indigo-100/90 mb-1 tabular-nums">
+            <span className="inline-flex items-center gap-1">
+              <Sparkles className="w-3 h-3 text-amber-300" />
+              {lang === 'hi' ? 'आज की वसूली' : "Today's recovery"}
+            </span>
+            <span>{collectionRate}%</span>
+          </div>
+          <div className="h-1.5 rounded-full bg-white/18 overflow-hidden">
+            <motion.div
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: collectionRate / 100 }}
+              transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+              className="h-full origin-left rounded-full bg-gradient-to-r from-emerald-300 to-teal-200"
+            />
+          </div>
+        </div>
+      )}
     </motion.div>
   );
 };

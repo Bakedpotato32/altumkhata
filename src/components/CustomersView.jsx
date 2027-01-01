@@ -1,47 +1,79 @@
 import React, { useState, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Search, X, UserPlus, Filter, ArrowUpDown, MapPin, Users, Heart, MessageCircle } from 'lucide-react';
+import { motion } from 'framer-motion';
+import {
+  Search,
+  X,
+  UserPlus,
+  MapPin,
+  Users,
+  TrendingDown,
+  TrendingUp,
+  Clock,
+  SortAsc,
+  Calendar,
+  BellRing,
+  Building2
+} from 'lucide-react';
 import { CustomerCard } from './CustomerCard';
-import { useLanguage } from '../context/LanguageContext';
-import { formatCurrency, openKaranSupportChat } from '../utils/whatsapp';
+import { GlassSelect } from './GlassSelect';
+import { GlassSegmentedControl } from './GlassSegmentedControl';
+import { useLanguage, formatLocalYMD } from '../context/LanguageContext';
+import { useTheme } from '../context/ThemeContext';
+import { formatCurrency } from '../utils/whatsapp';
 import { triggerHaptic } from '../utils/haptics';
 
 export const CustomersView = ({
   shop,
   customers,
+  suppliers = [],
   onSelectCustomer,
   onOpenReceipt,
-  onOpenAddCustomer
+  onOpenAddCustomer,
+  onQuickEntry,
+  onToggleFavorite,
+  onMarkReminded,
+  onOpenReminders
 }) => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const { hideBalances } = useTheme();
+  const isHi = lang === 'hi';
+
+  const [accountTab, setAccountTab] = useState('customer'); // 'customer' | 'supplier'
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedVillage, setSelectedVillage] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortBy, setSortBy] = useState('dues_high');
 
+  const sourceList = accountTab === 'supplier' ? suppliers : customers;
+
   const uniqueVillages = useMemo(() => {
     const set = new Set();
-    customers.forEach((c) => {
+    sourceList.forEach((c) => {
       if (c.village && c.village.trim()) set.add(c.village.trim());
     });
     return Array.from(set);
-  }, [customers]);
+  }, [sourceList]);
 
-  const filteredCustomers = useMemo(() => {
-    let result = customers.filter((c) => {
-      const q = searchQuery.toLowerCase().trim();
+  const filteredAccounts = useMemo(() => {
+    const todayYmd = formatLocalYMD(new Date());
+    const q = searchQuery.toLowerCase().trim();
+
+    const result = sourceList.filter((c) => {
       const matchesSearch =
         !q ||
         c.name.toLowerCase().includes(q) ||
         (c.nickname && c.nickname.toLowerCase().includes(q)) ||
-        c.village.toLowerCase().includes(q) ||
-        (c.phone && c.phone.includes(q));
+        (c.village && c.village.toLowerCase().includes(q)) ||
+        (c.phone && c.phone.includes(q)) ||
+        (c.notes && c.notes.toLowerCase().includes(q));
 
       if (!matchesSearch) return false;
       if (selectedVillage !== 'all' && c.village !== selectedVillage) return false;
       if (statusFilter === 'due' && c.balance <= 0) return false;
       if (statusFilter === 'settled' && c.balance > 0) return false;
-
+      if (statusFilter === 'overdue' && !(c.balance > 0 && c.promiseDate && c.promiseDate <= todayYmd)) return false;
+      if (statusFilter === 'overlimit' && !(c.balance > 0 && c.creditLimit > 0 && c.balance > c.creditLimit)) return false;
+      if (statusFilter === 'favorite' && !c.favorite) return false;
       return true;
     });
 
@@ -49,6 +81,12 @@ export const CustomersView = ({
       if (sortBy === 'dues_high') return b.balance - a.balance;
       if (sortBy === 'dues_low') return a.balance - b.balance;
       if (sortBy === 'name') return a.name.localeCompare(b.name, 'hi');
+      if (sortBy === 'promise') {
+        if (!a.promiseDate && !b.promiseDate) return 0;
+        if (!a.promiseDate) return 1;
+        if (!b.promiseDate) return -1;
+        return a.promiseDate.localeCompare(b.promiseDate);
+      }
       if (sortBy === 'recent') {
         const dateA = a.lastTxDate ? new Date(a.lastTxDate) : new Date(a.createdAt);
         const dateB = b.lastTxDate ? new Date(b.lastTxDate) : new Date(b.createdAt);
@@ -56,42 +94,90 @@ export const CustomersView = ({
       }
       return 0;
     });
-  }, [customers, searchQuery, selectedVillage, statusFilter, sortBy]);
+  }, [sourceList, searchQuery, selectedVillage, statusFilter, sortBy]);
 
-  const totalFilteredDues = useMemo(() => {
-    return filteredCustomers.reduce((acc, c) => acc + Math.max(0, c.balance), 0);
-  }, [filteredCustomers]);
+  const totalFilteredDues = useMemo(
+    () => filteredAccounts.reduce((acc, c) => acc + Math.max(0, c.balance), 0),
+    [filteredAccounts]
+  );
+
+  const blurClass = hideBalances ? 'balance-hidden' : 'balance-visible';
 
   return (
-    <div className="space-y-3.5">
-      <div className="flex items-center justify-between">
+    <div className="space-y-3.5 pb-2">
+      {/* Header */}
+      <div className="flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-lg font-black text-slate-800 tracking-tight">ग्राहक बहीखाता</h2>
-          <p className="text-xs text-slate-500 font-medium">कुल {customers.length} ग्राहक पंजीकृत हैं</p>
+          <h2 className="text-xl font-black text-ink tracking-tight">{t.customerDirectory}</h2>
+          <p className="text-xs text-ink-muted font-medium">
+            {t.allRegistered(sourceList.length)}
+          </p>
         </div>
 
-        <button
-          onClick={() => {
-            triggerHaptic('medium');
-            onOpenAddCustomer();
-          }}
-          className="px-3.5 py-2 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-extrabold text-xs shadow-md shadow-indigo-500/25 active:scale-95 transition-all flex items-center gap-1.5"
-        >
-          <UserPlus className="w-4 h-4" />
-          <span>+ नया खाता</span>
-        </button>
+        <div className="flex items-center gap-1.5">
+          {accountTab === 'customer' && customers.some((c) => c.balance > 0) && (
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.9 }}
+              onClick={() => {
+                triggerHaptic('selection');
+                onOpenReminders?.();
+              }}
+              className="w-9 h-9 rounded-2xl lg-pill text-amber-500 flex items-center justify-center"
+              aria-label={t.reminderLabel}
+            >
+              <BellRing className="w-4.5 h-4.5" />
+            </motion.button>
+          )}
+          <motion.button
+            whileTap={{ scale: 0.94 }}
+            onClick={() => {
+              triggerHaptic('medium');
+              onOpenAddCustomer?.(accountTab);
+            }}
+            className="px-3.5 py-2 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-extrabold text-xs shadow-md shadow-indigo-500/25 flex items-center gap-1.5 glass-sheen"
+          >
+            <UserPlus className="w-4 h-4" />
+            <span>{accountTab === 'supplier' ? (isHi ? 'सप्लायर जोड़ें' : 'Add Supplier') : t.addNewCustomer}</span>
+          </motion.button>
+        </div>
       </div>
 
+      {/* Customers ↔ Suppliers Morphing Switcher */}
+      <GlassSegmentedControl
+        layoutId="ledger-account-type"
+        value={accountTab}
+        onChange={(next) => {
+          setAccountTab(next);
+          setSelectedVillage('all');
+          setStatusFilter('all');
+        }}
+        options={[
+          {
+            value: 'customer',
+            label: `${t.customersTab} (${customers.length})`,
+            icon: Users
+          },
+          {
+            value: 'supplier',
+            label: `${t.suppliersTab} (${suppliers.length})`,
+            icon: Building2,
+            activeBgClass: 'bg-gradient-to-r from-violet-600 to-purple-600 shadow-violet-500/25'
+          }
+        ]}
+      />
+
+      {/* Search */}
       <div className="relative">
-        <div className="absolute left-4 top-1/2 -translate-y-1/2 text-blue-600">
-          <Search className="w-5 h-5" />
+        <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-blue-600 pointer-events-none z-10">
+          <Search className="w-4.5 h-4.5" />
         </div>
         <input
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="ग्राहक का नाम, उपनाम (उर्फ़), गाँव या फोन..."
-          className="w-full pl-12 pr-10 py-3.5 rounded-2xl glass-card text-sm font-bold text-slate-800 placeholder-slate-400 outline-none focus:ring-2 focus:ring-blue-500 shadow-md shadow-blue-500/5 transition-all"
+          placeholder={t.searchPlaceholder}
+          className="w-full pl-11 pr-10 py-3 rounded-2xl lg-input text-sm font-semibold placeholder:text-ink-subtle"
         />
         {searchQuery && (
           <button
@@ -99,19 +185,23 @@ export const CustomersView = ({
               triggerHaptic('light');
               setSearchQuery('');
             }}
-            className="absolute right-3.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-slate-200/80 flex items-center justify-center text-slate-600 active:scale-90"
+            className="absolute right-3 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full lg-pill flex items-center justify-center text-ink-secondary active:scale-90"
           >
-            <X className="w-4 h-4" />
+            <X className="w-3.5 h-3.5" />
           </button>
         )}
       </div>
 
+      {/* Status Filter Strip */}
       <div className="space-y-2">
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
           {[
-            { id: 'all', label: 'सभी खाते' },
-            { id: 'due', label: 'केवल बाकीदार' },
-            { id: 'settled', label: 'हिसाब चुकता' }
+            { id: 'all', label: t.filterAll },
+            { id: 'due', label: t.filterDue },
+            { id: 'overdue', label: t.filterOverdue },
+            { id: 'overlimit', label: t.overLimitLabel },
+            { id: 'favorite', label: t.filterFavorites },
+            { id: 'settled', label: t.filterSettled }
           ].map((item) => (
             <button
               key={item.id}
@@ -119,10 +209,10 @@ export const CustomersView = ({
                 triggerHaptic('selection');
                 setStatusFilter(item.id);
               }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
+              className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-all active:scale-95 ${
                 statusFilter === item.id
-                  ? 'bg-blue-600 text-white shadow-md shadow-blue-500/25'
-                  : 'glass-card text-slate-600 hover:bg-white'
+                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/25'
+                  : 'lg-pill text-ink-secondary'
               }`}
             >
               {item.label}
@@ -132,22 +222,19 @@ export const CustomersView = ({
 
         {uniqueVillages.length > 1 && (
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-0.5 pl-1">
-              <MapPin className="w-3 h-3 text-slate-400" />
-              <span>गाँव:</span>
-            </span>
+            <MapPin className="w-3 h-3 text-ink-muted shrink-0 ml-1" />
             <button
               onClick={() => {
                 triggerHaptic('selection');
                 setSelectedVillage('all');
               }}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all ${
+              className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap transition-all ${
                 selectedVillage === 'all'
-                  ? 'bg-slate-800 text-white'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                  : 'lg-pill text-ink-secondary'
               }`}
             >
-              सभी गाँव
+              {t.allVillages}
             </button>
             {uniqueVillages.map((v) => (
               <button
@@ -156,10 +243,10 @@ export const CustomersView = ({
                   triggerHaptic('selection');
                   setSelectedVillage(v);
                 }}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all ${
+                className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap transition-all ${
                   selectedVillage === v
-                    ? 'bg-slate-800 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                    : 'lg-pill text-ink-secondary'
                 }`}
               >
                 {v}
@@ -169,67 +256,89 @@ export const CustomersView = ({
         )}
       </div>
 
-      <div className="flex items-center justify-between px-1 text-xs text-slate-500 font-bold border-y border-slate-100 py-2">
-        <span>
-          {filteredCustomers.length} खाते • कुल बाकी: <strong className="text-rose-600 font-black">{formatCurrency(totalFilteredDues)}</strong>
+      {/* Summary Bar + Custom Sort Menu */}
+      <div className="flex items-center justify-between gap-2 px-1 py-2 border-y border-glass">
+        <span className="text-xs text-ink-muted font-bold truncate tabular-nums">
+          {t.accountsCount(filteredAccounts.length)} •{' '}
+          <strong
+            className={`font-black ${
+              accountTab === 'supplier' ? 'text-violet-600' : 'text-rose-600'
+            } ${blurClass}`}
+          >
+            {formatCurrency(totalFilteredDues)}
+          </strong>
         </span>
 
-        <select
+        <GlassSelect
+          size="sm"
           value={sortBy}
-          onChange={(e) => {
-            triggerHaptic('selection');
-            setSortBy(e.target.value);
-          }}
-          className="bg-slate-100 text-slate-700 font-bold text-[11px] py-1 px-2 rounded-lg outline-none border border-slate-200"
-        >
-          <option value="dues_high">बाकी: ज़्यादा से कम</option>
-          <option value="dues_low">बाकी: कम से ज़्यादा</option>
-          <option value="recent">हालिया लेन-देन</option>
-          <option value="name">नाम अनुसार (A-Z)</option>
-        </select>
+          onChange={setSortBy}
+          title={t.sortLabel}
+          options={[
+            { value: 'dues_high', label: t.sortHighDue, icon: TrendingDown },
+            { value: 'dues_low', label: t.sortLowDue, icon: TrendingUp },
+            { value: 'promise', label: t.promiseDate, icon: Calendar },
+            { value: 'recent', label: t.sortRecent, icon: Clock },
+            { value: 'name', label: t.sortName, icon: SortAsc }
+          ]}
+        />
       </div>
 
+      {/* Helpful Swipe Hint (only when list has items) */}
+      {filteredAccounts.length > 0 && (
+        <p className="text-[10px] font-semibold text-ink-muted text-center -mt-1">
+          {isHi
+            ? 'स्वाइप करें: दाएँ = पैसे मिले • बाएँ = उधार दिया'
+            : 'Swipe card: right = Got Paid • left = Gave Credit'}
+        </p>
+      )}
+
+      {/* List */}
       <div>
-        {customers.length === 0 ? (
-          <div className="text-center py-12 px-6 glass-card rounded-3xl my-4">
-            <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3">
-              <Users className="w-7 h-7" />
+        {sourceList.length === 0 ? (
+          <div className="text-center py-12 px-6 lg-surface rounded-3xl my-2">
+            <div className="w-14 h-14 rounded-2xl bg-blue-500/12 text-blue-600 flex items-center justify-center mx-auto mb-3">
+              {accountTab === 'supplier' ? <Building2 className="w-7 h-7" /> : <Users className="w-7 h-7" />}
             </div>
-            <h4 className="font-extrabold text-slate-800 text-base">{t.noCustomers}</h4>
-            <p className="text-xs text-slate-500 mt-1">{t.noCustomersDesc}</p>
+            <h4 className="font-extrabold text-ink text-base">
+              {accountTab === 'supplier'
+                ? isHi ? 'अभी कोई सप्लायर नहीं है' : 'No suppliers yet'
+                : t.noCustomers}
+            </h4>
+            <p className="text-xs text-ink-muted mt-1">
+              {accountTab === 'supplier'
+                ? isHi ? 'जिनसे थोक माल लेते हैं उनका हिसाब यहाँ रखें।' : 'Track wholesalers & distributors you owe.'
+                : t.noCustomersDesc}
+            </p>
             <button
               onClick={() => {
                 triggerHaptic('medium');
-                onOpenAddCustomer();
+                onOpenAddCustomer?.(accountTab);
               }}
-              className="mt-4 px-5 py-2.5 rounded-2xl bg-blue-600 text-white font-bold text-xs shadow-md inline-flex items-center gap-1.5"
+              className="mt-4 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold text-xs shadow-md inline-flex items-center gap-1.5 glass-sheen"
             >
               <UserPlus className="w-4 h-4" />
-              <span>पहला ग्राहक जोड़ें</span>
+              <span>{accountTab === 'supplier' ? (isHi ? 'पहला सप्लायर जोड़ें' : 'Add Supplier') : t.addFirstCustomer}</span>
             </button>
           </div>
-        ) : filteredCustomers.length === 0 ? (
-          <div className="text-center py-10 glass-card rounded-3xl">
-            <p className="text-xs font-bold text-slate-500">कोई मिलता-जुलता ग्राहक नहीं मिला।</p>
+        ) : filteredAccounts.length === 0 ? (
+          <div className="text-center py-10 lg-surface rounded-3xl">
+            <p className="text-xs font-bold text-ink-muted">{t.noMatchingCustomers}</p>
           </div>
         ) : (
-          filteredCustomers.map((customer) => (
+          filteredAccounts.map((customer) => (
             <CustomerCard
               key={customer.id}
               customer={customer}
               shop={shop}
               onSelectCustomer={onSelectCustomer}
               onOpenReceipt={onOpenReceipt}
+              onQuickEntry={onQuickEntry}
+              onToggleFavorite={onToggleFavorite}
+              onMarkReminded={onMarkReminded}
             />
           ))
         )}
-      </div>
-
-      {/* Directory Footer Watermark */}
-      <div className="pt-4 pb-2 flex flex-col items-center justify-center gap-1 opacity-80">
-        <span className="text-[10px] font-semibold text-slate-400 flex items-center gap-1">
-          Made by Karan with love <Heart className="w-3 h-3 text-rose-400 fill-rose-400" />
-        </span>
       </div>
     </div>
   );

@@ -1,308 +1,838 @@
-import React, { useState, useMemo } from 'react';
-import { createPortal } from 'react-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { X, Check, Search, Calendar, UserPlus, MapPin, CheckCircle2, User } from 'lucide-react';
+import React, { useState, useMemo, useEffect } from 'react';
+import {
+  X,
+  Check,
+  Search,
+  Calendar,
+  UserPlus,
+  MapPin,
+  Calculator,
+  ListPlus,
+  Plus,
+  Trash2,
+  MessageCircle,
+  ArrowUpRight,
+  ArrowDownLeft,
+  Banknote,
+  Smartphone,
+  Landmark,
+  Delete
+} from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { useLanguage } from '../context/LanguageContext';
+import { GlassSheet } from './GlassSheet';
+import { GlassSegmentedControl } from './GlassSegmentedControl';
 import { GlassDatePicker } from './GlassDatePicker';
-import { formatCurrency } from '../utils/whatsapp';
+import { useLanguage, formatLocalYMD, parseLocalDate } from '../context/LanguageContext';
+import { formatCurrency, sendDirectWhatsAppInvoice } from '../utils/whatsapp';
 import { triggerHaptic } from '../utils/haptics';
 
-const QUICK_AMOUNTS = [50, 100, 200, 500, 1000, 2000];
-const KIRANA_TAGS = ['राशन (Ration)', 'तेल / मसाला', 'दूध / दही', 'दाल / चावल', 'सब्जी / फल', 'नकद उधार', 'खाता चुकता'];
+const QUICK_AMOUNTS = [50, 100, 200, 500, 1000];
+
+/**
+ * Safe arithmetic expression evaluator (supports +, -, ×, ÷, decimals).
+ * Zero eval() / new Function() usage.
+ */
+const safeEvalExpression = (expr) => {
+  try {
+    const cleaned = String(expr || '')
+      .replace(/×/g, '*')
+      .replace(/÷/g, '/')
+      .replace(/[^0-9+\-*/.]/g, '');
+    if (!cleaned) return 0;
+
+    // Tokenize numbers and operators
+    const tokens = cleaned.match(/(\d+\.?\d*|\.\d+|[+\-*/])/g);
+    if (!tokens || tokens.length === 0) return 0;
+
+    // Strip trailing operator
+    while (tokens.length && /[+\-*/]/.test(tokens[tokens.length - 1])) {
+      tokens.pop();
+    }
+    if (tokens.length === 0) return 0;
+
+    // Pass 1: * and /
+    const pass1 = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const tok = tokens[i];
+      if (tok === '*' || tok === '/') {
+        const left = Number(pass1.pop() ?? 0);
+        const right = Number(tokens[++i] ?? 0);
+        if (tok === '*') pass1.push(left * right);
+        else pass1.push(right === 0 ? 0 : left / right);
+      } else {
+        pass1.push(tok);
+      }
+    }
+
+    // Pass 2: + and -
+    let result = Number(pass1[0]) || 0;
+    for (let i = 1; i < pass1.length; i += 2) {
+      const op = pass1[i];
+      const next = Number(pass1[i + 1]) || 0;
+      if (op === '+') result += next;
+      if (op === '-') result -= next;
+    }
+
+    return Number.isFinite(result) ? Math.max(0, Math.round(result * 100) / 100) : 0;
+  } catch {
+    return 0;
+  }
+};
 
 export const TransactionModal = ({
   isOpen,
   onClose,
-  type,
-  customers,
+  type: initialType = 'diya',
+  customers = [],
+  shop = {},
+  transactions = [],
+  preSelectedCustomerId = null,
+  editingTransaction = null,
   onAddTransaction,
-  onOpenAddCustomer,
-  preSelectedCustomerId = null
+  onUpdateTransaction,
+  onUpdateCustomer,
+  onOpenAddCustomer
 }) => {
-  const { t } = useLanguage();
-  const [selectedCustomerId, setSelectedCustomerId] = useState(preSelectedCustomerId || '');
+  const { t, lang } = useLanguage();
+  const isHi = lang === 'hi';
+  const isEdit = Boolean(editingTransaction);
+
+  const availableTags = useMemo(() => {
+    const custom = shop?.customTags;
+    if (Array.isArray(custom) && custom.length > 0) return custom;
+    return isHi
+      ? ['राशन', 'तेल / मसाला', 'दूध / दही', 'दाल / चावल', 'नकद उधार', 'हिसाब क्लियर']
+      : ['Groceries', 'Oil / Spices', 'Milk / Dairy', 'Rice / Dal', 'Cash Loan', 'Settled'];
+  }, [shop?.customTags, isHi]);
+
+  const [txType, setTxType] = useState(initialType);
+  const [entryMode, setEntryMode] = useState('quick'); // 'quick' | 'items'
+  const [selectedCustomerId, setSelectedCustomerId] = useState('');
   const [customerSearch, setCustomerSearch] = useState('');
-  const [amount, setAmount] = useState('');
-  const [selectedTag, setSelectedTag] = useState(KIRANA_TAGS[0]);
+  const [pickerFilter, setPickerFilter] = useState('all'); // 'all' | 'due' | 'favorite'
+  const [amountExpr, setAmountExpr] = useState('');
+  const [showCalc, setShowCalc] = useState(false);
+  const [selectedTag, setSelectedTag] = useState('');
+  const [paymentMode, setPaymentMode] = useState('cash'); // 'cash' | 'upi' | 'bank'
   const [note, setNote] = useState('');
   const [customDate, setCustomDate] = useState('');
-  const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
+  const [nextPromiseDate, setNextPromiseDate] = useState('');
+  const [datePickerTarget, setDatePickerTarget] = useState(null); // 'tx' | 'promise' | null
 
-  // Sync pre-selected customer if opened directly from a customer profile
-  React.useEffect(() => {
-    if (preSelectedCustomerId) {
-      setSelectedCustomerId(preSelectedCustomerId);
+  // Itemized Bill state
+  const [items, setItems] = useState([{ name: '', qty: '1', rate: '' }]);
+
+  // Initialize state cleanly whenever sheet opens
+  useEffect(() => {
+    if (!isOpen) return;
+    if (editingTransaction) {
+      setTxType(editingTransaction.type || 'diya');
+      setSelectedCustomerId(editingTransaction.customerId || '');
+      setAmountExpr(String(editingTransaction.amount || ''));
+      setSelectedTag(editingTransaction.tag || availableTags[0]);
+      setPaymentMode(editingTransaction.paymentMode || (editingTransaction.type === 'liya' ? 'cash' : 'credit'));
+      setNote(editingTransaction.note || '');
+      setCustomDate(editingTransaction.date ? formatLocalYMD(new Date(editingTransaction.date)) : '');
+      setNextPromiseDate('');
+      if (Array.isArray(editingTransaction.items) && editingTransaction.items.length > 0) {
+        setEntryMode('items');
+        setItems(
+          editingTransaction.items.map((it) => ({
+            name: it.name || '',
+            qty: String(it.qty ?? 1),
+            rate: String(it.rate ?? '')
+          }))
+        );
+      } else {
+        setEntryMode('quick');
+        setItems([{ name: '', qty: '1', rate: '' }]);
+      }
+    } else {
+      setTxType(initialType || 'diya');
+      setSelectedCustomerId(preSelectedCustomerId || '');
+      setCustomerSearch('');
+      setAmountExpr('');
+      setSelectedTag(availableTags[0] || '');
+      setPaymentMode('cash');
+      setNote('');
+      setCustomDate('');
+      setNextPromiseDate('');
+      setEntryMode('quick');
+      setShowCalc(false);
+      setItems([{ name: '', qty: '1', rate: '' }]);
     }
-  }, [preSelectedCustomerId]);
+  }, [isOpen, initialType, preSelectedCustomerId, editingTransaction, availableTags]);
 
-  // Filter customers by search term
   const filteredCustomers = useMemo(() => {
-    if (!customerSearch.trim()) return customers;
-    const query = customerSearch.toLowerCase();
-    return customers.filter((c) =>
-      c.name.toLowerCase().includes(query) ||
-      (c.nickname && c.nickname.toLowerCase().includes(query)) ||
-      c.village.toLowerCase().includes(query) ||
-      (c.phone && c.phone.includes(query))
-    );
-  }, [customers, customerSearch]);
-
-  const selectedCustomer = useMemo(() => {
-    return customers.find((c) => c.id === selectedCustomerId);
-  }, [customers, selectedCustomerId]);
-
-  if (!isOpen) return null;
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!selectedCustomerId || !amount || Number(amount) <= 0) return;
-
-    onAddTransaction({
-      customerId: selectedCustomerId,
-      type,
-      amount: Number(amount),
-      tag: selectedTag,
-      note,
-      date: customDate ? new Date(customDate).toISOString() : new Date().toISOString()
+    const q = customerSearch.toLowerCase().trim();
+    return customers.filter((c) => {
+      if (pickerFilter === 'due' && c.balance <= 0) return false;
+      if (pickerFilter === 'favorite' && !c.favorite) return false;
+      if (!q) return true;
+      return (
+        c.name.toLowerCase().includes(q) ||
+        (c.nickname && c.nickname.toLowerCase().includes(q)) ||
+        (c.village && c.village.toLowerCase().includes(q)) ||
+        (c.phone && c.phone.includes(q))
+      );
     });
+  }, [customers, customerSearch, pickerFilter]);
 
-    if (type === 'liya') {
-      confetti({
-        particleCount: 50,
-        spread: 60,
-        origin: { y: 0.8 }
+  const selectedCustomer = useMemo(
+    () => customers.find((c) => c.id === selectedCustomerId) || null,
+    [customers, selectedCustomerId]
+  );
+
+  const itemsTotal = useMemo(() => {
+    return items.reduce((sum, it) => {
+      const q = Number(it.qty) || 0;
+      const r = Number(it.rate) || 0;
+      return sum + q * r;
+    }, 0);
+  }, [items]);
+
+  const computedAmount = useMemo(() => {
+    if (entryMode === 'items') return Math.round(itemsTotal * 100) / 100;
+    return safeEvalExpression(amountExpr);
+  }, [entryMode, itemsTotal, amountExpr]);
+
+  const hasOperator = /[+\-×÷*/]/.test(amountExpr);
+  const isDiya = txType === 'diya';
+
+  // Calculator keypad press
+  const handleCalcKey = (key) => {
+    triggerHaptic('selection');
+    if (key === 'C') {
+      setAmountExpr('');
+      return;
+    }
+    if (key === 'DEL') {
+      setAmountExpr((prev) => prev.slice(0, -1));
+      return;
+    }
+    if (key === '=') {
+      const val = safeEvalExpression(amountExpr);
+      setAmountExpr(val > 0 ? String(val) : '');
+      return;
+    }
+    setAmountExpr((prev) => {
+      if (/[+\-×÷]/.test(key) && (!prev || /[+\-×÷]$/.test(prev))) {
+        return prev ? prev.slice(0, -1) + key : prev;
+      }
+      return prev + key;
+    });
+  };
+
+  // Itemized line helpers
+  const updateItem = (idx, field, val) => {
+    setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, [field]: val } : it)));
+  };
+  const addItemRow = () => {
+    triggerHaptic('light');
+    setItems((prev) => [...prev, { name: '', qty: '1', rate: '' }]);
+  };
+  const removeItemRow = (idx) => {
+    triggerHaptic('selection');
+    setItems((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : [{ name: '', qty: '1', rate: '' }]));
+  };
+
+  const commitTransaction = (alsoSendWhatsApp = false) => {
+    if (!selectedCustomerId || computedAmount <= 0) return;
+
+    const cleanItems =
+      entryMode === 'items'
+        ? items
+            .filter((it) => it.name.trim() && (Number(it.rate) || 0) > 0)
+            .map((it) => ({
+              name: it.name.trim(),
+              qty: Number(it.qty) || 1,
+              rate: Number(it.rate) || 0,
+              total: (Number(it.qty) || 1) * (Number(it.rate) || 0)
+            }))
+        : [];
+
+    const autoNote =
+      note.trim() ||
+      (cleanItems.length > 0
+        ? cleanItems.map((it) => `${it.name} (${it.qty}×₹${it.rate})`).join(', ')
+        : '');
+
+    const resolvedDate = customDate
+      ? parseLocalDate(customDate)?.toISOString() || new Date().toISOString()
+      : editingTransaction?.date || new Date().toISOString();
+
+    const payload = {
+      customerId: selectedCustomerId,
+      type: txType,
+      amount: computedAmount,
+      tag: selectedTag || availableTags[0] || (isDiya ? 'राशन' : 'हिसाब क्लियर'),
+      note: autoNote,
+      paymentMode: isDiya ? 'credit' : paymentMode,
+      items: cleanItems,
+      date: resolvedDate
+    };
+
+    let savedTx = null;
+    if (isEdit) {
+      onUpdateTransaction?.(editingTransaction.id, payload);
+      savedTx = { ...editingTransaction, ...payload };
+    } else {
+      savedTx = onAddTransaction?.(payload);
+    }
+
+    // Optional update of customer's next pay date
+    if (nextPromiseDate && onUpdateCustomer) {
+      onUpdateCustomer(selectedCustomerId, { promiseDate: nextPromiseDate });
+    }
+
+    if (!isEdit && txType === 'liya') {
+      confetti({ particleCount: 45, spread: 60, origin: { y: 0.78 } });
+    }
+
+    if (alsoSendWhatsApp && selectedCustomer) {
+      const nextBalance = isEdit
+        ? selectedCustomer.balance
+        : selectedCustomer.balance + (isDiya ? computedAmount : -computedAmount);
+      const updatedCustomer = { ...selectedCustomer, balance: nextBalance };
+      const txList = savedTx ? [savedTx, ...transactions.filter((tx) => tx.id !== savedTx.id)] : transactions;
+      sendDirectWhatsAppInvoice({
+        customer: updatedCustomer,
+        shop,
+        transactions: txList,
+        lang
       });
     }
 
     onClose();
-    setAmount('');
-    setNote('');
-    setCustomerSearch('');
-    setCustomDate('');
-    if (!preSelectedCustomerId) {
-      setSelectedCustomerId('');
-    }
   };
 
-  const isDiya = type === 'diya';
+  const calcKeys = [
+    ['7', '8', '9', '÷'],
+    ['4', '5', '6', '×'],
+    ['1', '2', '3', '-'],
+    ['C', '0', '.', '+']
+  ];
 
-  return createPortal(
-    <AnimatePresence>
-      <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/65 backdrop-blur-sm">
-        <motion.div
-          initial={{ y: '100%', opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: '100%', opacity: 0 }}
-          transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-          className="w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl max-h-[94vh] flex flex-col shadow-2xl overflow-hidden"
+  return (
+    <>
+      <GlassSheet isOpen={isOpen} onClose={onClose} maxWidth="max-w-lg" zIndex={9992} maxHeight="max-h-[93dvh]">
+        {/* Unified Coral-Rose / Emerald Header */}
+        <div
+          className={`px-5 py-3.5 text-white flex items-center justify-between shrink-0 glass-sheen ${
+            isDiya
+              ? 'bg-gradient-to-r from-rose-500 via-rose-500 to-pink-600'
+              : 'bg-gradient-to-r from-emerald-500 via-emerald-500 to-teal-600'
+          }`}
         >
-          {/* Header */}
-          <div className={`p-4 text-white flex items-center justify-between ${
-            isDiya ? 'bg-gradient-to-r from-sky-500 to-blue-600' : 'bg-gradient-to-r from-rose-500 to-orange-500'
-          }`}>
-            <div>
-              <h3 className="text-lg font-extrabold">
-                {isDiya ? t.giveCredit : t.receivePayment}
-              </h3>
-              <p className="text-xs text-white/80">
-                {isDiya ? 'उधार नामे लिखें (बकाया बढ़ेगा)' : 'जमा प्राप्त करें (बकाया घटेगा)'}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('selection');
-                onClose();
-              }}
-              className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 active:scale-90 flex items-center justify-center transition-all"
-            >
-              <X className="w-5 h-5 text-white" />
-            </button>
+          <div>
+            <h3 className="text-base font-black leading-tight">
+              {isEdit
+                ? isHi ? 'एंट्री एडिट करें' : 'Edit Entry'
+                : isDiya ? t.giveCredit : t.receivePayment}
+            </h3>
+            <p className="text-[11px] text-white/85 font-medium">
+              {isDiya
+                ? isHi ? 'उधार लिखें (बाकी बढ़ेगा)' : 'Credit goes up'
+                : isHi ? 'जमा लिखें (बाकी घटेगा)' : 'Balance goes down'}
+            </p>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic('selection');
+              onClose();
+            }}
+            className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 active:scale-90 flex items-center justify-center transition-transform"
+          >
+            <X className="w-4.5 h-4.5 text-white" />
+          </button>
+        </div>
 
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="p-4 space-y-4 overflow-y-auto no-scrollbar">
-            {/* Customer Picker Section */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold text-slate-700">ग्राहक चुनें *</label>
-                {selectedCustomer && (
+        {/* Full-Height Spacious Step 1: Customer Picker OR Step 2: Entry Form */}
+        {!selectedCustomer && !isEdit ? (
+          <div className="flex flex-col flex-1 min-h-0 p-4 space-y-3">
+            {/* Credit / Payment Toggle */}
+            <GlassSegmentedControl
+              layoutId="tx-type-toggle-step1"
+              size="sm"
+              value={txType}
+              onChange={(val) => {
+                setTxType(val);
+                if (val === 'liya' && paymentMode === 'credit') setPaymentMode('cash');
+              }}
+              options={[
+                {
+                  value: 'diya',
+                  label: t.giveCredit,
+                  icon: ArrowUpRight,
+                  activeBgClass: 'bg-gradient-to-r from-rose-500 to-pink-600 shadow-rose-500/25'
+                },
+                {
+                  value: 'liya',
+                  label: t.receivePayment,
+                  icon: ArrowDownLeft,
+                  activeBgClass: 'bg-gradient-to-r from-emerald-500 to-teal-600 shadow-emerald-500/25'
+                }
+              ]}
+            />
+
+            {/* Prominent Search + Quick Filter Pills */}
+            <div className="space-y-2 shrink-0">
+              <div className="relative">
+                <Search className="w-4.5 h-4.5 text-blue-600 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  autoFocus
+                  placeholder={t.searchPlaceholder}
+                  value={customerSearch}
+                  onChange={(e) => setCustomerSearch(e.target.value)}
+                  className="w-full pl-11 pr-9 py-3 rounded-2xl lg-input text-sm font-semibold"
+                />
+                {customerSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setCustomerSearch('')}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full lg-pill flex items-center justify-center text-ink-secondary"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex gap-1.5">
+                  {[
+                    { id: 'all', label: t.filterAll },
+                    { id: 'due', label: t.filterDue },
+                    { id: 'favorite', label: t.filterFavorites }
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic('selection');
+                        setPickerFilter(f.id);
+                      }}
+                      className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all active:scale-95 ${
+                        pickerFilter === f.id
+                          ? 'bg-blue-600 text-white shadow-sm'
+                          : 'lg-pill text-ink-secondary'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={onOpenAddCustomer}
+                  className="px-2.5 py-1 rounded-full bg-blue-500/12 text-blue-600 text-[11px] font-extrabold inline-flex items-center gap-1 active:scale-95"
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  <span>{isHi ? 'नया' : 'New'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Roomy Scrollable Customer Cards */}
+            <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2 pb-2" style={{ minHeight: '42dvh' }}>
+              {filteredCustomers.length === 0 ? (
+                <div className="py-12 text-center lg-surface rounded-3xl">
+                  <p className="text-xs font-bold text-ink-muted">{t.noMatchingCustomers}</p>
+                  <button
+                    type="button"
+                    onClick={onOpenAddCustomer}
+                    className="mt-3 px-4 py-2 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-md"
+                  >
+                    <UserPlus className="w-4 h-4" />
+                    <span>{t.addNewCustomer}</span>
+                  </button>
+                </div>
+              ) : (
+                filteredCustomers.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('selection');
+                      setSelectedCustomerId(c.id);
+                    }}
+                    className="w-full p-3.5 rounded-2xl lg-surface flex items-center justify-between gap-3 text-left active:scale-[0.985] transition-transform"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      {c.photo ? (
+                        <img
+                          src={c.photo}
+                          alt={c.name}
+                          className="w-12 h-12 rounded-2xl object-cover border border-white/80 shrink-0"
+                        />
+                      ) : (
+                        <div
+                          className={`w-12 h-12 rounded-2xl text-white font-black text-lg flex items-center justify-center shrink-0 ${
+                            c.balance <= 0
+                              ? 'bg-gradient-to-tr from-emerald-500 to-teal-500'
+                              : c.accountType === 'supplier'
+                              ? 'bg-gradient-to-tr from-violet-600 to-purple-600'
+                              : 'bg-gradient-to-tr from-blue-600 to-indigo-600'
+                          }`}
+                        >
+                          {c.name.charAt(0)}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="text-sm font-black text-ink truncate">
+                          {c.name}{' '}
+                          {c.nickname && (
+                            <span className="text-xs font-bold text-indigo-600">({c.nickname})</span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-ink-muted flex items-center gap-1.5 mt-0.5 truncate">
+                          <MapPin className="w-3 h-3 shrink-0" />
+                          <span>{c.village}</span>
+                          {c.phone && <span className="tabular-nums">• {c.phone}</span>}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="text-right shrink-0">
+                      <span
+                        className={`text-sm font-black tabular-nums ${
+                          c.balance > 0 ? 'text-rose-600' : 'text-emerald-600'
+                        }`}
+                      >
+                        {formatCurrency(c.balance)}
+                      </span>
+                      <span className="block text-[9px] font-bold text-ink-muted uppercase">
+                        {c.balance > 0 ? (isHi ? 'बाकी' : 'Due') : t.paidInFull}
+                      </span>
+                    </div>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        ) : (
+        /* Step 2: Spacious Entry Form */
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            commitTransaction(false);
+          }}
+          className="p-4 space-y-3.5 overflow-y-auto no-scrollbar flex-1"
+        >
+          {/* Instant Gave Credit ↔ Got Paid Switch */}
+          <GlassSegmentedControl
+            layoutId="tx-type-toggle"
+            size="sm"
+            value={txType}
+            onChange={(val) => {
+              setTxType(val);
+              if (val === 'liya' && paymentMode === 'credit') setPaymentMode('cash');
+            }}
+            options={[
+              {
+                value: 'diya',
+                label: t.giveCredit,
+                icon: ArrowUpRight,
+                activeBgClass: 'bg-gradient-to-r from-rose-500 to-pink-600 shadow-rose-500/25'
+              },
+              {
+                value: 'liya',
+                label: t.receivePayment,
+                icon: ArrowDownLeft,
+                activeBgClass: 'bg-gradient-to-r from-emerald-500 to-teal-600 shadow-emerald-500/25'
+              }
+            ]}
+          />
+
+          {/* Selected Customer Banner */}
+          {selectedCustomer && (
+            <div className="p-3 rounded-2xl lg-input flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                {selectedCustomer.photo ? (
+                  <img
+                    src={selectedCustomer.photo}
+                    alt={selectedCustomer.name}
+                    className="w-10 h-10 rounded-xl object-cover border border-white/70 shrink-0"
+                  />
+                ) : (
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white font-black flex items-center justify-center shrink-0">
+                    {selectedCustomer.name.charAt(0)}
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <div className="text-xs font-black text-ink truncate">
+                    {selectedCustomer.name}{' '}
+                    {selectedCustomer.nickname && (
+                      <span className="text-indigo-600 font-bold">({selectedCustomer.nickname})</span>
+                    )}
+                  </div>
+                  <div className="text-[10px] text-ink-muted inline-flex items-center gap-1">
+                    <MapPin className="w-3 h-3" />
+                    {selectedCustomer.village}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <div className="text-right">
+                  <span className="text-[9px] font-bold text-ink-muted block uppercase">
+                    {isHi ? 'बाकी' : 'Due'}
+                  </span>
+                  <span
+                    className={`text-xs font-black tabular-nums ${
+                      selectedCustomer.balance > 0 ? 'text-rose-600' : 'text-emerald-600'
+                    }`}
+                  >
+                    {formatCurrency(selectedCustomer.balance)}
+                  </span>
+                </div>
+                {!isEdit && (
                   <button
                     type="button"
                     onClick={() => {
                       triggerHaptic('light');
                       setSelectedCustomerId('');
                     }}
-                    className="text-[11px] font-bold text-blue-600 hover:underline"
+                    className="px-2.5 py-1.5 rounded-xl lg-pill text-[10px] font-extrabold text-blue-600 active:scale-95"
                   >
-                    ग्राहक बदलें
+                    {isHi ? 'बदलें' : 'Change'}
                   </button>
                 )}
               </div>
+            </div>
+          )}
 
-              {selectedCustomer ? (
-                /* Selected Customer Banner */
-                <motion.div
-                  initial={{ scale: 0.96, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  className="p-3 rounded-2xl bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200/80 flex items-center justify-between shadow-sm"
+          {/* Entry Mode Switcher: Quick vs Itemized Bill */}
+          <GlassSegmentedControl
+            layoutId="tx-entry-mode"
+            size="sm"
+            value={entryMode}
+            onChange={setEntryMode}
+            options={[
+              { value: 'quick', label: isHi ? 'सीधी रकम' : 'Quick Amount', icon: Calculator },
+              { value: 'items', label: isHi ? 'आइटम बिल' : 'Itemized Bill', icon: ListPlus }
+            ]}
+          />
+
+          {entryMode === 'quick' ? (
+            <div className="space-y-2.5">
+              {/* Amount Input + Calculator Toggle */}
+              <div className="relative flex items-center gap-2">
+                <div className="relative flex-1">
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xl font-black text-ink-muted pointer-events-none">
+                    ₹
+                  </span>
+                  <input
+                    type="text"
+                    inputMode={showCalc ? 'none' : 'decimal'}
+                    placeholder="0"
+                    value={amountExpr}
+                    onChange={(e) => setAmountExpr(e.target.value)}
+                    className="w-full pl-9 pr-3 py-3 rounded-2xl lg-input text-2xl font-black text-ink tabular-nums"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('selection');
+                    setShowCalc((prev) => !prev);
+                  }}
+                  className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 transition-all active:scale-90 border ${
+                    showCalc
+                      ? 'bg-blue-600 text-white border-blue-500 shadow-md'
+                      : 'lg-pill text-ink-secondary'
+                  }`}
+                  aria-label="Calculator"
                 >
-                  <div className="flex items-center gap-2.5">
-                    {selectedCustomer.photo ? (
-                      <img
-                        src={selectedCustomer.photo}
-                        alt={selectedCustomer.name}
-                        className="w-11 h-11 rounded-xl object-cover border border-white shadow-sm"
-                      />
-                    ) : (
-                      <div className="w-11 h-11 rounded-xl bg-blue-600 text-white font-extrabold flex items-center justify-center shadow-sm">
-                        {selectedCustomer.name.charAt(0)}
-                      </div>
-                    )}
-                    <div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-extrabold text-sm text-slate-800">
-                          {selectedCustomer.name}
-                        </span>
-                        {selectedCustomer.nickname && (
-                          <span className="px-1.5 py-0.5 rounded-md bg-indigo-100 text-indigo-700 text-[10px] font-bold">
-                            {selectedCustomer.nickname}
-                          </span>
-                        )}
-                      </div>
-                      <span className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-                        <MapPin className="w-3 h-3 text-slate-400" />
-                        {selectedCustomer.village} • {selectedCustomer.phone || 'मोबाइल नहीं'}
-                      </span>
-                    </div>
-                  </div>
+                  <Calculator className="w-5 h-5" />
+                </button>
+              </div>
 
-                  <div className="text-right">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">वर्तमान बाकी</span>
-                    <span className={`text-sm font-black ${
-                      selectedCustomer.balance > 0 ? 'text-rose-600' : 'text-emerald-600'
-                    }`}>
-                      {formatCurrency(selectedCustomer.balance)}
-                    </span>
-                  </div>
-                </motion.div>
-              ) : (
-                /* Customer Live Search & Selection Box */
-                <div className="space-y-2">
-                  <div className="relative">
-                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      placeholder="ग्राहक का नाम, उपनाम या गाँव खोजें..."
-                      value={customerSearch}
-                      onChange={(e) => setCustomerSearch(e.target.value)}
-                      className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-800 placeholder-slate-400 outline-none focus:border-blue-500 focus:bg-white transition-all"
-                    />
-                  </div>
-
-                  {/* Customer Scroll List */}
-                  <div className="max-h-44 overflow-y-auto space-y-1.5 p-1 border border-slate-200/90 rounded-2xl bg-slate-50/60 no-scrollbar">
-                    {filteredCustomers.length === 0 ? (
-                      <div className="p-3 text-center">
-                        <p className="text-xs text-slate-400 font-medium">कोई ग्राहक नहीं मिला</p>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            triggerHaptic('medium');
-                            onOpenAddCustomer();
-                          }}
-                          className="mt-1.5 px-3 py-1.5 rounded-xl bg-blue-600 text-white font-bold text-[11px] inline-flex items-center gap-1 shadow-sm"
-                        >
-                          <UserPlus className="w-3.5 h-3.5" />
-                          <span>नया ग्राहक जोड़ें</span>
-                        </button>
-                      </div>
-                    ) : (
-                      filteredCustomers.map((c) => (
-                        <button
-                          type="button"
-                          key={c.id}
-                          onClick={() => {
-                            triggerHaptic('selection');
-                            setSelectedCustomerId(c.id);
-                          }}
-                          className="w-full p-2.5 rounded-xl bg-white hover:bg-blue-50 border border-slate-100 flex items-center justify-between text-left active:scale-[0.98] transition-all"
-                        >
-                          <div className="flex items-center gap-2">
-                            <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center">
-                              {c.name.charAt(0)}
-                            </div>
-                            <div>
-                              <div className="flex items-center gap-1">
-                                <span className="font-bold text-xs text-slate-800">{c.name}</span>
-                                {c.nickname && (
-                                  <span className="text-[10px] text-indigo-600 font-semibold">
-                                    ({c.nickname})
-                                  </span>
-                                )}
-                              </div>
-                              <span className="text-[10px] text-slate-400">{c.village}</span>
-                            </div>
-                          </div>
-
-                          <div className="text-right">
-                            <span className={`text-xs font-black ${
-                              c.balance > 0 ? 'text-rose-600' : 'text-emerald-600'
-                            }`}>
-                              {formatCurrency(c.balance)}
-                            </span>
-                          </div>
-                        </button>
-                      ))
-                    )}
-                  </div>
+              {hasOperator && (
+                <div className="px-2 text-xs font-extrabold text-blue-600 tabular-nums">
+                  = {formatCurrency(computedAmount)}
                 </div>
               )}
-            </div>
 
-            {/* Amount Input */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">{t.amount} *</label>
-              <div className="relative">
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-2xl font-black text-slate-400">₹</span>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  required
-                  placeholder="0"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  className="w-full pl-10 pr-4 py-3 rounded-2xl bg-slate-100 border-2 border-transparent focus:border-blue-500 focus:bg-white text-2xl font-black text-slate-800 outline-none transition-all"
-                />
-              </div>
-            </div>
-
-            {/* Quick Currency Chips */}
-            <div>
-              <span className="text-[11px] font-bold text-slate-500 uppercase">{t.quickChips}</span>
-              <div className="flex flex-wrap gap-2 mt-1.5">
+              {/* Quick Chips + Settle Full Chip */}
+              <div className="flex flex-wrap gap-1.5">
+                {!isDiya && selectedCustomer && selectedCustomer.balance > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('medium');
+                      setAmountExpr(String(selectedCustomer.balance));
+                    }}
+                    className="px-3 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 text-[11px] font-black tabular-nums active:scale-95 transition-transform"
+                  >
+                    {isHi ? 'पूरा ' : 'Full '}
+                    {formatCurrency(selectedCustomer.balance)}
+                  </button>
+                )}
                 {QUICK_AMOUNTS.map((amt) => (
                   <button
                     key={amt}
                     type="button"
                     onClick={() => {
                       triggerHaptic('light');
-                      setAmount(String((Number(amount) || 0) + amt));
+                      const next = safeEvalExpression(amountExpr) + amt;
+                      setAmountExpr(String(next));
                     }}
-                    className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-xs font-bold text-slate-700 border border-slate-200"
+                    className="px-2.5 py-1.5 rounded-full lg-pill text-[11px] font-extrabold text-ink-secondary tabular-nums active:scale-95 transition-transform"
                   >
                     +₹{amt}
                   </button>
                 ))}
               </div>
-            </div>
 
-            {/* Kirana Category Tags */}
+              {/* Built-in Glass Calculator Keypad */}
+              {showCalc && (
+                <div className="p-2.5 rounded-2xl lg-surface space-y-1.5">
+                  {calcKeys.map((row, ri) => (
+                    <div key={ri} className="grid grid-cols-4 gap-1.5">
+                      {row.map((key) => {
+                        const isOp = /[+\-×÷]/.test(key);
+                        const isClear = key === 'C';
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => handleCalcKey(key)}
+                            className={`h-10 rounded-xl text-sm font-black tabular-nums active:scale-92 transition-transform ${
+                              isOp
+                                ? 'bg-blue-500/15 text-blue-600 border border-blue-500/20'
+                                : isClear
+                                ? 'bg-rose-500/15 text-rose-600 border border-rose-500/20'
+                                : 'lg-input text-ink'
+                            }`}
+                          >
+                            {key}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ))}
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleCalcKey('DEL')}
+                      className="h-10 rounded-xl lg-input text-ink-secondary font-bold flex items-center justify-center active:scale-95"
+                    >
+                      <Delete className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCalcKey('=')}
+                      className="h-10 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-black text-base active:scale-95"
+                    >
+                      =
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            /* Itemized Bill Mode */
+            <div className="space-y-2 p-3 rounded-2xl lg-surface">
+              {items.map((it, idx) => (
+                <div key={idx} className="grid grid-cols-[1fr_54px_76px_28px] gap-1.5 items-center">
+                  <input
+                    type="text"
+                    placeholder={isHi ? 'सामान' : 'Item'}
+                    value={it.name}
+                    onChange={(e) => updateItem(idx, 'name', e.target.value)}
+                    className="px-2.5 py-2 rounded-xl lg-input text-xs font-semibold min-w-0"
+                  />
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    placeholder={isHi ? 'Qty' : 'Qty'}
+                    value={it.qty}
+                    onChange={(e) => updateItem(idx, 'qty', e.target.value)}
+                    className="px-2 py-2 rounded-xl lg-input text-xs font-bold text-center tabular-nums"
+                  />
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    placeholder="₹"
+                    value={it.rate}
+                    onChange={(e) => updateItem(idx, 'rate', e.target.value)}
+                    className="px-2 py-2 rounded-xl lg-input text-xs font-bold text-right tabular-nums"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeItemRow(idx)}
+                    className="w-7 h-7 rounded-lg text-rose-500 flex items-center justify-center active:scale-90"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+
+              <div className="flex items-center justify-between pt-2 border-t border-glass">
+                <button
+                  type="button"
+                  onClick={addItemRow}
+                  className="px-3 py-1.5 rounded-full lg-pill text-[11px] font-extrabold text-blue-600 inline-flex items-center gap-1 active:scale-95"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{isHi ? 'और आइटम जोड़ें' : 'Add item'}</span>
+                </button>
+                <div className="text-right tabular-nums">
+                  <span className="text-[10px] font-bold text-ink-muted block">
+                    {isHi ? 'टोटल' : 'Total'}
+                  </span>
+                  <span className="text-base font-black text-ink">{formatCurrency(itemsTotal)}</span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Payment Mode Chips (only on Got Paid) */}
+          {!isDiya && (
             <div>
-              <span className="text-[11px] font-bold text-slate-500 uppercase">{t.itemTag}</span>
-              <div className="flex flex-wrap gap-1.5 mt-1.5">
-                {KIRANA_TAGS.map((tag) => (
+              <span className="text-[10px] font-bold text-ink-muted block mb-1.5">
+                {isHi ? 'पैसे कैसे मिले?' : 'How was it paid?'}
+              </span>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { id: 'cash', label: isHi ? 'कैश' : 'Cash', icon: Banknote },
+                  { id: 'upi', label: 'UPI / QR', icon: Smartphone },
+                  { id: 'bank', label: isHi ? 'बैंक' : 'Bank', icon: Landmark }
+                ].map((m) => {
+                  const Icon = m.icon;
+                  const active = paymentMode === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic('selection');
+                        setPaymentMode(m.id);
+                      }}
+                      className={`py-2 px-2 rounded-2xl text-[11px] font-extrabold flex items-center justify-center gap-1.5 border transition-all active:scale-95 ${
+                        active
+                          ? 'bg-emerald-500/18 border-emerald-500/40 text-emerald-600'
+                          : 'lg-input text-ink-secondary'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>{m.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Custom Shop Tags */}
+          <div>
+            <span className="text-[10px] font-bold text-ink-muted block mb-1.5">{t.itemTag}</span>
+            <div className="flex flex-wrap gap-1.5">
+              {availableTags.map((tag) => {
+                const active = selectedTag === tag;
+                return (
                   <button
                     key={tag}
                     type="button"
@@ -310,73 +840,106 @@ export const TransactionModal = ({
                       triggerHaptic('selection');
                       setSelectedTag(tag);
                     }}
-                    className={`px-3 py-1 rounded-xl text-xs font-medium transition-all ${
-                      selectedTag === tag
-                        ? 'bg-slate-900 text-white font-bold'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all active:scale-95 ${
+                      active
+                        ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm'
+                        : 'lg-pill text-ink-secondary'
                     }`}
                   >
                     {tag}
                   </button>
-                ))}
-              </div>
+                );
+              })}
             </div>
+          </div>
 
-            {/* Date & Note Row */}
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">लेन-देन तारीख</label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic('light');
-                    setIsDatePickerOpen(true);
-                  }}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold flex items-center justify-between"
-                >
-                  <span className="text-slate-800 font-bold">{customDate || 'आज (Today)'}</span>
-                  <Calendar className="w-3.5 h-3.5 text-blue-600" />
-                </button>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">{t.addNote}</label>
-                <input
-                  type="text"
-                  placeholder="उदा. 5kg चावल, 1L तेल"
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-medium text-slate-800 outline-none focus:border-blue-500 focus:bg-white"
-                />
-              </div>
+          {/* Dates Row */}
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="block text-[10px] font-bold text-ink-muted mb-1">
+                {isHi ? 'एंट्री तारीख' : 'Entry Date'}
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('light');
+                  setDatePickerTarget('tx');
+                }}
+                className="w-full px-3 py-2 rounded-2xl lg-input text-[11px] font-bold flex items-center justify-between"
+              >
+                <span className="text-ink tabular-nums">{customDate || t.today}</span>
+                <Calendar className="w-3.5 h-3.5 text-blue-600" />
+              </button>
             </div>
+            <div>
+              <label className="block text-[10px] font-bold text-ink-muted mb-1">
+                {isHi ? 'अगली तारीख (वैकल्पिक)' : 'Next Pay Date'}
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('light');
+                  setDatePickerTarget('promise');
+                }}
+                className="w-full px-3 py-2 rounded-2xl lg-input text-[11px] font-bold flex items-center justify-between"
+              >
+                <span className={nextPromiseDate ? 'text-ink tabular-nums' : 'text-ink-subtle'}>
+                  {nextPromiseDate || t.selectDate}
+                </span>
+                <Calendar className="w-3.5 h-3.5 text-amber-500" />
+              </button>
+            </div>
+          </div>
 
-            {/* Submit Button */}
+          {/* Note */}
+          <input
+            type="text"
+            placeholder={t.addNote}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            className="w-full px-3.5 py-2.5 rounded-2xl lg-input text-xs font-semibold"
+          />
+
+          {/* Submit Buttons */}
+          <div className="grid grid-cols-[1fr_auto] gap-2 pt-1">
             <button
               type="submit"
-              disabled={!selectedCustomerId || !amount}
-              className={`w-full py-3.5 rounded-2xl text-white font-extrabold text-sm shadow-xl active:scale-95 transition-all flex items-center justify-center gap-2 ${
+              disabled={!selectedCustomerId || computedAmount <= 0}
+              className={`py-3.5 rounded-2xl text-white font-black text-sm shadow-lg active:scale-95 transition-transform flex items-center justify-center gap-1.5 glass-sheen disabled:opacity-45 ${
                 isDiya
-                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 shadow-blue-500/25'
-                  : 'bg-gradient-to-r from-rose-500 to-orange-500 shadow-rose-500/25'
-              } disabled:opacity-50`}
+                  ? 'bg-gradient-to-r from-rose-500 to-pink-600 shadow-rose-500/30'
+                  : 'bg-gradient-to-r from-emerald-500 to-teal-600 shadow-emerald-500/30'
+              }`}
             >
-              <Check className="w-5 h-5" />
-              <span>{t.confirmEntry}</span>
+              <Check className="w-4.5 h-4.5 stroke-[2.6]" />
+              <span>{isEdit ? t.updateEntry : t.confirmEntry}</span>
             </button>
-          </form>
 
-          {/* Date Picker Modal */}
-          <GlassDatePicker
-            isOpen={isDatePickerOpen}
-            onClose={() => setIsDatePickerOpen(false)}
-            value={customDate}
-            onChange={setCustomDate}
-            title="लेन-देन की तारीख चुनें"
-          />
-        </motion.div>
-      </div>
-    </AnimatePresence>,
-    document.body
+            <button
+              type="button"
+              disabled={!selectedCustomerId || computedAmount <= 0}
+              onClick={() => commitTransaction(true)}
+              title={t.billDirectWa}
+              className="px-4 py-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 font-extrabold text-xs flex items-center justify-center gap-1 active:scale-95 transition-transform disabled:opacity-40"
+            >
+              <MessageCircle className="w-4.5 h-4.5" />
+              <span>WA</span>
+            </button>
+          </div>
+        </form>
+        )}
+      </GlassSheet>
+
+      <GlassDatePicker
+        isOpen={Boolean(datePickerTarget)}
+        onClose={() => setDatePickerTarget(null)}
+        value={datePickerTarget === 'tx' ? customDate : nextPromiseDate}
+        onChange={(val) => {
+          if (datePickerTarget === 'tx') setCustomDate(val);
+          else setNextPromiseDate(val);
+        }}
+        title={datePickerTarget === 'tx' ? t.pickDateTitle : t.pickPromiseTitle}
+      />
+    </>
   );
 };

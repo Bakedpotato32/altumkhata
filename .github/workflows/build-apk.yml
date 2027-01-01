@@ -34,7 +34,8 @@ jobs:
 
       - name: Sync Capacitor Android
         run: |
-          npx @capacitor/assets generate --android --iconBackgroundColor '#ffffff' || true
+          python3 -c "from PIL import Image; im=Image.open('assets/icon.png').convert('RGBA').resize((1024,1024), Image.LANCZOS); im.save('assets/icon.png','PNG'); im.resize((512,512), Image.LANCZOS).save('public/logo.png','PNG')" || (pip install --quiet pillow && python3 -c "from PIL import Image; im=Image.open('assets/icon.png').convert('RGBA').resize((1024,1024), Image.LANCZOS); im.save('assets/icon.png','PNG'); im.resize((512,512), Image.LANCZOS).save('public/logo.png','PNG')") || true
+          npx @capacitor/assets generate --android --iconBackgroundColor '#1e3a8a' || true
           npx cap sync android
 
       - name: Accept Android SDK Licenses

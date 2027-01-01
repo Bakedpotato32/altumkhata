@@ -9,19 +9,30 @@ import { openKaranSupportChat } from '../utils/whatsapp';
 
 export const SettingsModal = ({ isOpen, onClose, shop, onUpdateShop, onBackup, onPurgeData }) => {
   const { t, lang, toggleLanguage } = useLanguage();
-  const [shopName, setShopName] = useState(shop.shopName);
-  const [ownerName, setOwnerName] = useState(shop.ownerName);
-  const [phone, setPhone] = useState(shop.phone);
-  const [upiId, setUpiId] = useState(shop.upiId);
+  const [shopName, setShopName] = useState(shop.shopName || '');
+  const [ownerName, setOwnerName] = useState(shop.ownerName || '');
+  const [phone, setPhone] = useState(shop.phone || '');
+  const [upiId, setUpiId] = useState(shop.upiId || '');
+  const [address, setAddress] = useState(shop.address || '');
 
   const [showPurgeConfirm, setShowPurgeConfirm] = useState(false);
   const [showSuccessDialog, setShowSuccessDialog] = useState(false);
+
+  // Sync form state whenever modal opens or shop updates
+  React.useEffect(() => {
+    if (!isOpen) return;
+    setShopName(shop.shopName || '');
+    setOwnerName(shop.ownerName || '');
+    setPhone(shop.phone || '');
+    setUpiId(shop.upiId || '');
+    setAddress(shop.address || '');
+  }, [isOpen, shop]);
 
   if (!isOpen) return null;
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    onUpdateShop({ shopName, ownerName, phone, upiId });
+    onUpdateShop({ ...shop, shopName, ownerName, phone, upiId, address });
     onClose();
   };
 

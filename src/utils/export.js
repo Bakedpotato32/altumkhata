@@ -1,0 +1,178 @@
+import { Capacitor } from '@capacitor/core';
+import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
+
+/**
+ * Native-friendly file export helper:
+ * - On Android (Capacitor): writes to Cache and opens the native Share Sheet.
+ * - On Web: triggers a clean file download.
+ */
+const shareOrDownloadTextFile = async ({ filename, content, mimeType, title }) => {
+  if (Capacitor.isNativePlatform()) {
+    const result = await Filesystem.writeFile({
+      path: filename,
+      data: content,
+      directory: Directory.Cache,
+      encoding: Encoding.UTF8
+    });
+
+    await Share.share({
+      title: title || filename,
+      files: [result.uri],
+      dialogTitle: title || filename
+    });
+    return { method: 'native', uri: result.uri };
+  }
+
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  return { method: 'web' };
+};
+
+export const exportJsonBackup = async ({ shop, customers, transactions, cashbook = [] }) => {
+  const payload = {
+    app: 'AltumKhata',
+    schemaVersion: 2,
+    exportedAt: new Date().toISOString(),
+    shop,
+    customers,
+    transactions,
+    cashbook
+  };
+  const dateStamp = new Date().toISOString().slice(0, 10);
+  const filename = `AltumKhata_Backup_${dateStamp}.json`;
+
+  await shareOrDownloadTextFile({
+    filename,
+    content: JSON.stringify(payload, null, 2),
+    mimeType: 'application/json',
+    title: 'AltumKhata Backup'
+  });
+
+  return payload.exportedAt;
+};
+
+export const parseAndValidateBackup = (rawText) => {
+  const parsed = JSON.parse(rawText);
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('Invalid backup file format');
+  }
+  const customers = Array.isArray(parsed.customers) ? parsed.customers : [];
+  const transactions = Array.isArray(parsed.transactions) ? parsed.transactions : [];
+  const cashbook = Array.isArray(parsed.cashbook) ? parsed.cashbook : [];
+  const shop = parsed.shop && typeof parsed.shop === 'object' ? parsed.shop : null;
+
+  if (!shop && customers.length === 0 && transactions.length === 0 && cashbook.length === 0) {
+    throw new Error('Backup file appears to be empty');
+  }
+
+  return {
+    shop,
+    customers,
+    transactions,
+    cashbook,
+    exportedAt: parsed.exportedAt || null,
+    counts: {
+      customers: customers.length,
+      transactions: transactions.length,
+      cashbook: cashbook.length
+    }
+  };
+};
+
+const csvEscape = (value) => {
+  const str = String(value ?? '');
+  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+};
+
+export const exportCustomersCsv = async (accounts, lang = 'hi') => {
+  const headers =
+    lang === 'hi'
+      ? ['नाम', 'उर्फ़', 'टाइप', 'गाँव/एरिया', 'फ़ोन', 'कुल दिया', 'कुल मिला', 'नेट बाकी', 'लिमिट', 'तारीख']
+      : ['Name', 'Nickname', 'Type', 'Area', 'Phone', 'Total Given', 'Total Received', 'Balance', 'Credit Limit', 'Pay Date'];
+
+  const rows = accounts.map((c) => [
+    csvEscape(c.name),
+    csvEscape(c.nickname || ''),
+    csvEscape(c.accountType || 'customer'),
+    csvEscape(c.village || ''),
+    csvEscape(c.phone || ''),
+    Number(c.totalDiya || 0),
+    Number(c.totalLiya || 0),
+    Number(c.balance || 0),
+    Number(c.creditLimit || 0),
+    csvEscape(c.promiseDate || '')
+  ]);
+
+  const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+  const dateStamp = new Date().toISOString().slice(0, 10);
+
+  await shareOrDownloadTextFile({
+    filename: `AltumKhata_Accounts_${dateStamp}.csv`,
+    content: '\uFEFF' + csv, // BOM for crisp Hindi rendering in Excel/Sheets
+    mimeType: 'text/csv;charset=utf-8;',
+    title: 'AltumKhata Accounts CSV'
+  });
+};
+
+export const exportTransactionsCsv = async (transactions, accounts, lang = 'hi') => {
+  const nameMap = {};
+  accounts.forEach((c) => {
+    nameMap[c.id] = c.nickname ? `${c.name} (${c.nickname})` : c.name;
+  });
+
+  const headers =
+    lang === 'hi'
+      ? ['तारीख', 'ग्राहक', 'टाइप', 'रकम (₹)', 'कैटेगरी', 'पेमेंट मोड', 'नोट']
+      : ['Date', 'Account', 'Type', 'Amount (INR)', 'Tag', 'Payment Mode', 'Note'];
+
+  const sorted = [...transactions].sort((a, b) => new Date(b.date) - new Date(a.date));
+  const rows = sorted.map((tx) => [
+    csvEscape(new Date(tx.date).toLocaleDateString('en-IN')),
+    csvEscape(nameMap[tx.customerId] || 'Unknown'),
+    csvEscape(tx.type === 'diya' ? (lang === 'hi' ? 'उधार दिया' : 'Credit Given') : (lang === 'hi' ? 'पैसे मिले' : 'Payment Received')),
+    Number(tx.amount || 0),
+    csvEscape(tx.tag || ''),
+    csvEscape(tx.paymentMode || ''),
+    csvEscape(tx.note || '')
+  ]);
+
+  const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+  const dateStamp = new Date().toISOString().slice(0, 10);
+
+  await shareOrDownloadTextFile({
+    filename: `AltumKhata_Ledger_${dateStamp}.csv`,
+    content: '\uFEFF' + csv,
+    mimeType: 'text/csv;charset=utf-8;',
+    title: 'AltumKhata Ledger CSV'
+  });
+};
+
+export const estimateStorageUsage = () => {
+  try {
+    let bytes = 0;
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith('altum_')) {
+        const val = localStorage.getItem(key) || '';
+        bytes += (key.length + val.length) * 2; // UTF-16 bytes approx
+      }
+    }
+    const maxBytes = 5 * 1024 * 1024; // ~5MB typical WebView limit
+    const kb = Math.round(bytes / 1024);
+    const percent = Math.min(100, Math.round((bytes / maxBytes) * 1000) / 10);
+    return { bytes, kb, maxKb: Math.round(maxBytes / 1024), percent };
+  } catch {
+    return { bytes: 0, kb: 0, maxKb: 5120, percent: 0 };
+  }
+};

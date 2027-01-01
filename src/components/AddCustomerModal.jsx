@@ -1,73 +1,122 @@
-import React, { useState } from 'react';
-import { createPortal } from 'react-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { X, UserPlus, Camera, Calendar } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, UserPlus, Camera, Calendar, Users, Building2, Check } from 'lucide-react';
+import { GlassSheet } from './GlassSheet';
+import { GlassSegmentedControl } from './GlassSegmentedControl';
+import { GlassDatePicker } from './GlassDatePicker';
 import { useLanguage } from '../context/LanguageContext';
 import { compressImage } from '../utils/imageCompressor';
-import { GlassDatePicker } from './GlassDatePicker';
 import { triggerHaptic } from '../utils/haptics';
 
-export const AddCustomerModal = ({ isOpen, onClose, onAddCustomer }) => {
-  const { t } = useLanguage();
+const LIMIT_CHIPS = [1000, 3000, 5000, 10000, 20000];
+
+export const AddCustomerModal = ({
+  isOpen,
+  onClose,
+  onAddCustomer,
+  onUpdateCustomer,
+  editingCustomer = null,
+  defaultAccountType = 'customer',
+  defaultCreditLimit = 3000
+}) => {
+  const { t, lang } = useLanguage();
+  const isHi = lang === 'hi';
+  const isEdit = Boolean(editingCustomer);
+
+  const [accountType, setAccountType] = useState(defaultAccountType);
   const [name, setName] = useState('');
   const [nickname, setNickname] = useState('');
   const [phone, setPhone] = useState('');
   const [village, setVillage] = useState('');
-  const [creditLimit, setCreditLimit] = useState('3000');
+  const [creditLimit, setCreditLimit] = useState(String(defaultCreditLimit));
+  const [openingBalance, setOpeningBalance] = useState('');
   const [promiseDate, setPromiseDate] = useState('');
+  const [notes, setNotes] = useState('');
   const [photo, setPhoto] = useState(null);
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    if (!isOpen) return;
+    if (editingCustomer) {
+      setAccountType(editingCustomer.accountType || 'customer');
+      setName(editingCustomer.name || '');
+      setNickname(editingCustomer.nickname || '');
+      setPhone(editingCustomer.phone || '');
+      setVillage(editingCustomer.village || '');
+      setCreditLimit(String(editingCustomer.creditLimit || defaultCreditLimit));
+      setOpeningBalance(editingCustomer.openingBalance ? String(editingCustomer.openingBalance) : '');
+      setPromiseDate(editingCustomer.promiseDate || '');
+      setNotes(editingCustomer.notes || '');
+      setPhoto(editingCustomer.photo || null);
+    } else {
+      setAccountType(defaultAccountType);
+      setName('');
+      setNickname('');
+      setPhone('');
+      setVillage('');
+      setCreditLimit(String(defaultCreditLimit));
+      setOpeningBalance('');
+      setPromiseDate('');
+      setNotes('');
+      setPhoto(null);
+    }
+  }, [isOpen, editingCustomer, defaultAccountType, defaultCreditLimit]);
 
   const handlePhotoCapture = async (e) => {
     const file = e.target.files?.[0];
-    if (file) {
+    if (!file) return;
+    try {
       triggerHaptic('light');
-      const base64 = await compressImage(file, 200, 0.7);
+      const base64 = await compressImage(file, 200, 0.65);
       setPhoto(base64);
+    } catch {
+      // ignore invalid image
     }
+    e.target.value = '';
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!name.trim()) return;
 
-    onAddCustomer({
-      name,
-      nickname,
-      phone,
-      village,
-      creditLimit: Number(creditLimit) || 3000,
+    const cleanPhone = phone.replace(/[^\d]/g, '').slice(-10);
+    const payload = {
+      name: name.trim(),
+      nickname: nickname.trim(),
+      phone: cleanPhone,
+      village: village.trim() || (isHi ? 'गाँव' : 'Local'),
+      creditLimit: Number(creditLimit) || defaultCreditLimit,
+      openingBalance: Number(openingBalance) || 0,
+      accountType,
       promiseDate,
+      notes: notes.trim(),
       photo
-    });
+    };
 
+    if (isEdit) {
+      onUpdateCustomer?.(editingCustomer.id, payload);
+    } else {
+      onAddCustomer?.(payload);
+    }
     onClose();
-    setName('');
-    setNickname('');
-    setPhone('');
-    setVillage('');
-    setPromiseDate('');
-    setPhoto(null);
   };
 
-  return createPortal(
-    <AnimatePresence>
-      <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 backdrop-blur-sm">
-        <motion.div
-          initial={{ y: '100%', opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: '100%', opacity: 0 }}
-          transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-          className="w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl max-h-[92vh] overflow-y-auto no-scrollbar"
-        >
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-            <div className="flex items-center gap-2">
-              <div className="w-9 h-9 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center font-bold">
-                <UserPlus className="w-5 h-5" />
+  return (
+    <>
+      <GlassSheet isOpen={isOpen} onClose={onClose} maxWidth="max-w-lg" zIndex={9992}>
+        <div className="p-5 pt-2 overflow-y-auto no-scrollbar">
+          {/* Header */}
+          <div className="flex items-center justify-between pb-3 border-b border-glass">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-blue-500/15 text-blue-600 flex items-center justify-center">
+                {accountType === 'supplier' ? <Building2 className="w-5 h-5" /> : <UserPlus className="w-5 h-5" />}
               </div>
-              <h3 className="text-lg font-extrabold text-slate-800">{t.addNewCustomer}</h3>
+              <h3 className="text-base font-black text-ink">
+                {isEdit
+                  ? isHi ? 'खाता एडिट करें' : 'Edit Account'
+                  : accountType === 'supplier'
+                  ? isHi ? 'नया सप्लायर जोड़ें' : 'Add Supplier'
+                  : t.addNewCustomer}
+              </h3>
             </div>
             <button
               type="button"
@@ -75,130 +124,209 @@ export const AddCustomerModal = ({ isOpen, onClose, onAddCustomer }) => {
                 triggerHaptic('selection');
                 onClose();
               }}
-              className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center"
+              className="w-8 h-8 rounded-full lg-pill flex items-center justify-center text-ink-secondary active:scale-90 transition-transform"
             >
-              <X className="w-4 h-4 text-slate-600" />
+              <X className="w-4 h-4" />
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-3.5 mt-3">
-            {/* Customer Photo Upload */}
-            <div className="flex items-center gap-3 p-2 bg-slate-50 rounded-2xl border border-slate-200/80">
-              <label className="relative cursor-pointer">
-                <div className="w-16 h-16 rounded-2xl border-2 border-dashed border-slate-300 bg-white flex flex-col items-center justify-center overflow-hidden">
+          <form onSubmit={handleSubmit} className="space-y-3 mt-3">
+            {/* Customer / Supplier Toggle */}
+            <GlassSegmentedControl
+              layoutId="add-account-type"
+              size="sm"
+              value={accountType}
+              onChange={setAccountType}
+              options={[
+                { value: 'customer', label: t.customersTab, icon: Users },
+                {
+                  value: 'supplier',
+                  label: t.suppliersTab,
+                  icon: Building2,
+                  activeBgClass: 'bg-gradient-to-r from-violet-600 to-purple-600 shadow-violet-500/25'
+                }
+              ]}
+            />
+
+            {/* Photo Upload */}
+            <div className="flex items-center gap-3 p-2.5 rounded-2xl lg-input">
+              <label className="relative cursor-pointer shrink-0">
+                <div className="w-14 h-14 rounded-2xl border-2 border-dashed border-blue-400/60 lg-pill flex items-center justify-center overflow-hidden">
                   {photo ? (
-                    <img src={photo} alt="Customer" className="w-full h-full object-cover" />
+                    <img src={photo} alt="Profile" className="w-full h-full object-cover" />
                   ) : (
-                    <Camera className="w-6 h-6 text-slate-400" />
+                    <Camera className="w-5 h-5 text-ink-muted" />
                   )}
                 </div>
-                <input type="file" accept="image/*" capture="environment" onChange={handlePhotoCapture} className="hidden" />
+                <input type="file" accept="image/*" onChange={handlePhotoCapture} className="hidden" />
               </label>
-              <div>
-                <span className="text-xs font-bold text-slate-700 block">ग्राहक की फोटो खींचें</span>
-                <p className="text-[10px] text-slate-400">रसीद और प्रोफाइल पर दिखेगी (वैकल्पिक)</p>
+              <div className="min-w-0 flex-1">
+                <span className="text-xs font-extrabold text-ink block">
+                  {isHi ? 'फ़ोटो लगाएं (अगर चाहें)' : 'Add photo (optional)'}
+                </span>
+                <p className="text-[10px] text-ink-muted">
+                  {isHi ? 'कार्ड और बिल पर दिखेगी' : 'Shown on card & bill'}
+                </p>
               </div>
+              {photo && (
+                <button
+                  type="button"
+                  onClick={() => setPhoto(null)}
+                  className="text-[10px] font-bold text-rose-500"
+                >
+                  {t.delete}
+                </button>
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">पूरा नाम *</label>
+                <label className="block text-[11px] font-bold text-ink-muted mb-1">
+                  {isHi ? 'पूरा नाम *' : 'Full Name *'}
+                </label>
                 <input
                   type="text"
                   required
-                  placeholder="उदा. रमेश पटेल"
+                  placeholder={isHi ? 'जैसे: रमेश पटेल' : 'e.g. Ramesh Patel'}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold outline-none focus:border-blue-500 focus:bg-white"
+                  className="w-full px-3 py-2.5 rounded-2xl lg-input text-xs font-semibold"
                 />
               </div>
-
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">उर्फ़ / उपनाम (Alias)</label>
+                <label className="block text-[11px] font-bold text-ink-muted mb-1">
+                  {isHi ? 'उर्फ़ / पहचान' : 'Nickname'}
+                </label>
                 <input
                   type="text"
-                  placeholder="उदा. मिस्त्री जी / ट्रैक्टर वाले"
+                  placeholder={isHi ? 'जैसे: मिस्त्री जी' : 'e.g. Tractor Ji'}
                   value={nickname}
                   onChange={(e) => setNickname(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold outline-none focus:border-blue-500 focus:bg-white"
+                  className="w-full px-3 py-2.5 rounded-2xl lg-input text-xs font-semibold"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">गाँव / मोहल्ला</label>
+                <label className="block text-[11px] font-bold text-ink-muted mb-1">{t.village}</label>
                 <input
                   type="text"
-                  placeholder="उदा. पन्ना मोड़"
+                  placeholder={isHi ? 'जैसे: मेन रोड' : 'e.g. Main Road'}
                   value={village}
                   onChange={(e) => setVillage(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold outline-none focus:border-blue-500 focus:bg-white"
+                  className="w-full px-3 py-2.5 rounded-2xl lg-input text-xs font-semibold"
                 />
               </div>
-
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">{t.phone}</label>
+                <label className="block text-[11px] font-bold text-ink-muted mb-1">{t.phone}</label>
                 <input
                   type="tel"
-                  placeholder="10 अंक"
+                  inputMode="numeric"
+                  placeholder={isHi ? '10 अंक' : '10 digits'}
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold outline-none focus:border-blue-500 focus:bg-white"
+                  className="w-full px-3 py-2.5 rounded-2xl lg-input text-xs font-semibold tabular-nums"
                 />
               </div>
             </div>
 
+            {/* Opening Balance + Promise Date */}
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">{t.creditLimit}</label>
+                <label className="block text-[11px] font-bold text-ink-muted mb-1">
+                  {t.openingBalance}
+                </label>
                 <input
                   type="number"
-                  placeholder="3000"
-                  value={creditLimit}
-                  onChange={(e) => setCreditLimit(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold outline-none focus:border-blue-500 focus:bg-white"
+                  inputMode="numeric"
+                  placeholder="0"
+                  value={openingBalance}
+                  onChange={(e) => setOpeningBalance(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-2xl lg-input text-xs font-semibold tabular-nums"
                 />
               </div>
 
-              {/* Custom Glass Date Picker Trigger (Replaces raw native date picker) */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">वादा तारीख (Due Date)</label>
+                <label className="block text-[11px] font-bold text-ink-muted mb-1">
+                  {t.promiseDate}
+                </label>
                 <button
                   type="button"
                   onClick={() => {
                     triggerHaptic('light');
                     setIsDatePickerOpen(true);
                   }}
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 active:scale-95 border border-slate-200 text-xs font-semibold flex items-center justify-between text-left transition-all"
+                  className="w-full px-3 py-2.5 rounded-2xl lg-input text-xs font-semibold flex items-center justify-between text-left"
                 >
-                  <span className={promiseDate ? 'text-slate-800 font-bold' : 'text-slate-400'}>
-                    {promiseDate || 'तारीख चुनें'}
+                  <span className={promiseDate ? 'text-ink font-bold tabular-nums' : 'text-ink-subtle'}>
+                    {promiseDate || t.selectDate}
                   </span>
-                  <Calendar className="w-4 h-4 text-blue-600" />
+                  <Calendar className="w-4 h-4 text-blue-600 shrink-0" />
                 </button>
               </div>
             </div>
 
+            {/* Credit Limit + Quick Chips */}
+            <div>
+              <label className="block text-[11px] font-bold text-ink-muted mb-1">{t.creditLimit}</label>
+              <input
+                type="number"
+                inputMode="numeric"
+                value={creditLimit}
+                onChange={(e) => setCreditLimit(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-2xl lg-input text-xs font-semibold tabular-nums"
+              />
+              <div className="flex gap-1.5 mt-1.5 overflow-x-auto no-scrollbar">
+                {LIMIT_CHIPS.map((amt) => (
+                  <button
+                    key={amt}
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('selection');
+                      setCreditLimit(String(amt));
+                    }}
+                    className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold tabular-nums transition-all ${
+                      Number(creditLimit) === amt
+                        ? 'bg-blue-600 text-white'
+                        : 'lg-pill text-ink-secondary'
+                    }`}
+                  >
+                    ₹{amt >= 1000 ? `${amt / 1000}k` : amt}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-ink-muted mb-1">{t.addNote}</label>
+              <input
+                type="text"
+                placeholder={isHi ? 'जैसे: हर महीने 5 तारीख को देते हैं' : 'e.g. Pays every 5th'}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-2xl lg-input text-xs font-semibold"
+              />
+            </div>
+
             <button
               type="submit"
-              className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-extrabold text-sm shadow-xl shadow-blue-500/25 active:scale-95 transition-all mt-2"
+              className="w-full py-3 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-extrabold text-sm shadow-lg shadow-blue-500/25 active:scale-95 transition-transform flex items-center justify-center gap-1.5 glass-sheen mt-2"
             >
-              {t.save}
+              <Check className="w-4.5 h-4.5 stroke-[2.6]" />
+              <span>{t.save}</span>
             </button>
           </form>
+        </div>
+      </GlassSheet>
 
-          {/* Frosted Glass Date Picker Modal */}
-          <GlassDatePicker
-            isOpen={isDatePickerOpen}
-            onClose={() => setIsDatePickerOpen(false)}
-            value={promiseDate}
-            onChange={setPromiseDate}
-            title="उधारी वादा तारीख चुनें"
-          />
-        </motion.div>
-      </div>
-    </AnimatePresence>,
-    document.body
+      <GlassDatePicker
+        isOpen={isDatePickerOpen}
+        onClose={() => setIsDatePickerOpen(false)}
+        value={promiseDate}
+        onChange={setPromiseDate}
+        title={t.pickPromiseTitle}
+      />
+    </>
   );
 };

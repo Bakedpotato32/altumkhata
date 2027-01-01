@@ -55,6 +55,7 @@ export const exportReceiptImageAttachment = async ({
   filename = 'khata_slip.png',
   customer,
   shop,
+  transactions = [],
   lang = 'hi'
 }) => {
   const { dataUrl, blob } = await captureCanvasToBlob(canvasElementId);
@@ -88,7 +89,7 @@ export const exportReceiptImageAttachment = async ({
         });
         return true;
       } catch {
-        sendDirectWhatsAppInvoice({ customer, shop, lang });
+        sendDirectWhatsAppInvoice({ customer, shop, transactions, lang });
         return true;
       }
     }

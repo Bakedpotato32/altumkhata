@@ -1,150 +1,287 @@
 import React, { useState } from 'react';
-import { motion } from 'framer-motion';
-import { Store, Camera, Sparkles, Check, Phone, MapPin, QrCode } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  Store,
+  Camera,
+  Sparkles,
+  ArrowRight,
+  ArrowLeft,
+  Sun,
+  Moon,
+  QrCode
+} from 'lucide-react';
+import { GlassSegmentedControl } from './GlassSegmentedControl';
+import { GlassSelect } from './GlassSelect';
+import { SHOP_TYPE_PRESETS } from '../context/KhataContext';
+import { useLanguage } from '../context/LanguageContext';
+import { useTheme } from '../context/ThemeContext';
 import { compressImage } from '../utils/imageCompressor';
 import { triggerHaptic } from '../utils/haptics';
+import { springs } from '../utils/motion';
 
 export const OnboardingModal = ({ isOpen, onComplete }) => {
+  const { lang, setLang } = useLanguage();
+  const { themeMode, setThemeMode } = useTheme();
+  const isHi = lang === 'hi';
+
+  const [step, setStep] = useState(1);
+  const [shopType, setShopType] = useState('kirana');
   const [shopName, setShopName] = useState('');
-  const [ownerName, setOwnerName] = useState('');
   const [phone, setPhone] = useState('');
+  const [ownerName, setOwnerName] = useState('');
   const [upiId, setUpiId] = useState('');
   const [address, setAddress] = useState('');
   const [logo, setLogo] = useState(null);
 
   if (!isOpen) return null;
 
+  const shopTypeOptions = Object.entries(SHOP_TYPE_PRESETS).map(([key, preset]) => ({
+    value: key,
+    label: isHi ? preset.labelHi : preset.labelEn,
+    icon: Store
+  }));
+
   const handleLogoUpload = async (e) => {
     const file = e.target.files?.[0];
-    if (file) {
+    if (!file) return;
+    try {
       triggerHaptic('light');
-      const base64 = await compressImage(file, 200, 0.7);
+      const base64 = await compressImage(file, 200, 0.68);
       setLogo(base64);
+    } catch {
+      // ignore
     }
+    e.target.value = '';
   };
 
-  const handleSubmit = (e) => {
+  const handleNext = (e) => {
     e.preventDefault();
     if (!shopName.trim() || !phone.trim()) return;
+    triggerHaptic('medium');
+    setStep(2);
+  };
 
+  const handleFinish = (e) => {
+    e.preventDefault();
+    const preset = SHOP_TYPE_PRESETS[shopType] || SHOP_TYPE_PRESETS.kirana;
     triggerHaptic('success');
     onComplete({
       shopName: shopName.trim(),
-      ownerName: ownerName.trim() || 'दुकानदार',
-      phone: phone.trim(),
+      ownerName: ownerName.trim() || (isHi ? 'दुकानदार' : 'Owner'),
+      phone: phone.replace(/[^\d]/g, '').slice(-10),
       upiId: upiId.trim(),
-      address: address.trim() || 'बाज़ार',
-      logo
+      address: address.trim(),
+      logo,
+      shopType,
+      customTags: isHi ? preset.tagsHi : preset.tagsEn,
+      receiptStyle: 'glass'
     });
   };
 
   return (
-    <div className="fixed inset-0 z-[99999] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-[99998] flex items-center justify-center p-4 overflow-y-auto">
+      <div className="liquid-mesh-bg" />
+      <div className="absolute inset-0 bg-slate-950/35 backdrop-blur-md pointer-events-none" />
+
       <motion.div
-        initial={{ scale: 0.92, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ type: 'spring', damping: 25, stiffness: 280 }}
-        className="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl border border-white/80 my-auto"
+        initial={{ scale: 0.94, opacity: 0, y: 16 }}
+        animate={{ scale: 1, opacity: 1, y: 0 }}
+        transition={springs.pop}
+        className="relative w-full max-w-md lg-sheet rounded-[2rem] p-6 my-auto"
       >
-        <div className="text-center mb-6">
-          <div className="w-16 h-16 mx-auto rounded-3xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-xl shadow-indigo-500/30 mb-3">
-            <Store className="w-8 h-8" />
-          </div>
-          <h2 className="text-2xl font-black text-slate-800 tracking-tight">दुकान सेटअप</h2>
-          <p className="text-xs text-slate-500 mt-1">
-            अपने डिजिटल किराना बहीखाता की जानकारी दर्ज करें
-          </p>
+        {/* Step Indicator */}
+        <div className="flex items-center justify-center gap-2 mb-4">
+          {[1, 2].map((s) => (
+            <div
+              key={s}
+              className={`h-1.5 rounded-full transition-all duration-300 ${
+                step === s
+                  ? 'w-8 bg-gradient-to-r from-blue-600 to-indigo-600'
+                  : 'w-2 bg-slate-400/35'
+              }`}
+            />
+          ))}
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3.5">
-          {/* Logo / Shop Front Photo */}
-          <div className="flex items-center justify-center mb-2">
-            <label className="relative cursor-pointer group">
-              <div className="w-20 h-20 rounded-2xl border-2 border-dashed border-blue-400 bg-blue-50/50 flex flex-col items-center justify-center overflow-hidden transition-all group-hover:border-blue-600">
-                {logo ? (
-                  <img src={logo} alt="Shop Logo" className="w-full h-full object-cover" />
-                ) : (
-                  <>
-                    <Camera className="w-6 h-6 text-blue-500 mb-1" />
-                    <span className="text-[10px] font-bold text-blue-600">लोगो / फ़ोटो</span>
-                  </>
-                )}
+        <AnimatePresence mode="wait">
+          {step === 1 ? (
+            <motion.form
+              key="step-1"
+              initial={{ opacity: 0, x: -16 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+              transition={{ duration: 0.22 }}
+              onSubmit={handleNext}
+              className="space-y-3.5"
+            >
+              <div className="text-center mb-2">
+                <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-lg shadow-indigo-500/30 mb-2.5 glass-sheen">
+                  <Store className="w-7 h-7" />
+                </div>
+                <h2 className="text-xl font-black text-ink">
+                  {isHi ? 'दुकान सेटअप करें' : 'Set up your shop'}
+                </h2>
+                <p className="text-xs text-ink-muted mt-0.5">
+                  {isHi ? 'बस 1 मिनट में आपका डिजिटल खाता तैयार' : 'Your digital khata ready in 1 minute'}
+                </p>
               </div>
-              <input type="file" accept="image/*" onChange={handleLogoUpload} className="hidden" />
-            </label>
-          </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">दुकान का नाम *</label>
-            <input
-              type="text"
-              required
-              placeholder="उदा. श्री राम किराना एवं जनरल स्टोर"
-              value={shopName}
-              onChange={(e) => setShopName(e.target.value)}
-              className="w-full px-4 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-sm font-semibold outline-none focus:border-blue-500 focus:bg-white transition-all"
-            />
-          </div>
+              <GlassSegmentedControl
+                layoutId="onboard-lang-seg"
+                size="sm"
+                value={lang}
+                onChange={setLang}
+                options={[
+                  { value: 'hi', label: 'हिन्दी (बोलचाल)' },
+                  { value: 'en', label: 'English (Casual)' }
+                ]}
+              />
 
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">संचालक का नाम</label>
+              <div>
+                <label className="block text-[11px] font-bold text-ink-muted mb-1">
+                  {isHi ? 'दुकान किस चीज़ की है?' : 'Shop type'}
+                </label>
+                <GlassSelect
+                  value={shopType}
+                  onChange={setShopType}
+                  title={isHi ? 'दुकान का टाइप चुनें' : 'Pick shop type'}
+                  options={shopTypeOptions}
+                  triggerClassName="w-full"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-ink-muted mb-1">
+                  {isHi ? 'दुकान का नाम *' : 'Shop Name *'}
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder={isHi ? 'जैसे: श्री राम किराना स्टोर' : 'e.g. Sharma General Store'}
+                  value={shopName}
+                  onChange={(e) => setShopName(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-2xl lg-input text-sm font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-ink-muted mb-1">
+                  {isHi ? 'मोबाइल नंबर *' : 'Phone Number *'}
+                </label>
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  required
+                  placeholder={isHi ? '10 अंकों का नंबर' : '10-digit mobile number'}
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-2xl lg-input text-sm font-semibold tabular-nums"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 text-white font-black text-sm shadow-xl shadow-indigo-500/30 active:scale-95 transition-transform flex items-center justify-center gap-2 glass-sheen mt-2"
+              >
+                <span>{isHi ? 'आगे बढ़ें' : 'Continue'}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </motion.form>
+          ) : (
+            <motion.form
+              key="step-2"
+              initial={{ opacity: 0, x: 16 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 20 }}
+              transition={{ duration: 0.22 }}
+              onSubmit={handleFinish}
+              className="space-y-3.5"
+            >
+              <div className="text-center mb-1">
+                <h2 className="text-xl font-black text-ink">
+                  {isHi ? 'बस थोड़ा और (वैकल्पिक)' : 'Almost done (optional)'}
+                </h2>
+                <p className="text-xs text-ink-muted mt-0.5">
+                  {isHi ? 'ये बाद में सेटिंग्स में भी बदल सकते हैं' : 'You can change all of this later in Settings'}
+                </p>
+              </div>
+
+              {/* Logo Picker */}
+              <div className="flex justify-center">
+                <label className="relative cursor-pointer">
+                  <div className="w-18 h-18 rounded-2xl border-2 border-dashed border-blue-400/70 lg-pill flex flex-col items-center justify-center overflow-hidden">
+                    {logo ? (
+                      <img src={logo} alt="Logo" className="w-full h-full object-cover" />
+                    ) : (
+                      <>
+                        <Camera className="w-5 h-5 text-blue-600" />
+                        <span className="text-[9px] font-bold text-blue-600 mt-0.5">
+                          {isHi ? 'लोगो' : 'Logo'}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  <input type="file" accept="image/*" onChange={handleLogoUpload} className="hidden" />
+                </label>
+              </div>
+
+              <GlassSegmentedControl
+                layoutId="onboard-theme-seg"
+                size="sm"
+                value={themeMode === 'dark' ? 'dark' : 'light'}
+                onChange={setThemeMode}
+                options={[
+                  { value: 'light', label: isHi ? 'लाइट ग्लास' : 'Light Glass', icon: Sun },
+                  { value: 'dark', label: isHi ? 'डार्क ग्लास' : 'Dark Glass', icon: Moon }
+                ]}
+              />
+
               <input
                 type="text"
-                placeholder="उदा. राजेश चौरसिया"
+                placeholder={isHi ? 'आपका नाम (जैसे: राजेश जी)' : 'Your name'}
                 value={ownerName}
                 onChange={(e) => setOwnerName(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold outline-none focus:border-blue-500"
+                className="w-full px-4 py-2.5 rounded-2xl lg-input text-xs font-semibold"
               />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">मोबाइल नंबर *</label>
-              <input
-                type="tel"
-                required
-                placeholder="10 अंक"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold outline-none focus:border-blue-500"
-              />
-            </div>
-          </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              दुकान की UPI ID (QR रसीद के लिए)
-            </label>
-            <div className="relative">
-              <QrCode className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <div className="relative">
+                <QrCode className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder={isHi ? 'UPI ID (QR बिल के लिए)' : 'UPI ID (for QR bills)'}
+                  value={upiId}
+                  onChange={(e) => setUpiId(e.target.value)}
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-2xl lg-input text-xs font-semibold"
+                />
+              </div>
+
               <input
                 type="text"
-                placeholder="उदा. 9876543210@upi या shop@okaxis"
-                value={upiId}
-                onChange={(e) => setUpiId(e.target.value)}
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold outline-none focus:border-blue-500"
+                placeholder={isHi ? 'दुकान का पता' : 'Shop address'}
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-2xl lg-input text-xs font-semibold"
               />
-            </div>
-          </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">दुकान का पूरा पता</label>
-            <input
-              type="text"
-              placeholder="उदा. मेन चौराहा, पोस्ट ऑफिस के सामने, पन्ना"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold outline-none focus:border-blue-500"
-            />
-          </div>
-
-          <button
-            type="submit"
-            className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 text-white font-extrabold text-sm shadow-xl shadow-indigo-500/30 active:scale-95 transition-all flex items-center justify-center gap-2 mt-4"
-          >
-            <Sparkles className="w-4 h-4" />
-            <span>दुकान बहीखाता शुरू करें</span>
-          </button>
-        </form>
+              <div className="grid grid-cols-[auto_1fr] gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setStep(1)}
+                  className="px-4 py-3 rounded-2xl lg-pill text-ink-secondary font-bold text-xs flex items-center justify-center active:scale-95"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="submit"
+                  className="py-3 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 text-white font-black text-sm shadow-xl shadow-indigo-500/30 active:scale-95 transition-transform flex items-center justify-center gap-2 glass-sheen"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>{isHi ? 'खाता शुरू करें!' : 'Start Using Khata!'}</span>
+                </button>
+              </div>
+            </motion.form>
+          )}
+        </AnimatePresence>
       </motion.div>
     </div>
   );

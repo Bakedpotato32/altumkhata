@@ -1,5 +1,47 @@
-import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { triggerHaptic } from '../utils/haptics';
+import { exportJsonBackup } from '../utils/export';
+
+export const SHOP_TYPE_PRESETS = {
+  kirana: {
+    labelHi: 'किराना / जनरल स्टोर',
+    labelEn: 'Kirana / General Store',
+    tagsHi: ['राशन', 'तेल / मसाला', 'दूध / दही', 'दाल / चावल', 'सब्ज़ी / फल', 'नकद उधार', 'हिसाब क्लियर'],
+    tagsEn: ['Groceries', 'Oil / Spices', 'Milk / Dairy', 'Rice / Dal', 'Veggies', 'Cash Loan', 'Settled']
+  },
+  medical: {
+    labelHi: 'मेडिकल / फ़ार्मेसी',
+    labelEn: 'Medical / Pharmacy',
+    tagsHi: ['दवाई', 'टेस्ट', 'बेबी केयर', 'हेल्थ प्रोडक्ट', 'इमरजेंसी', 'हिसाब क्लियर'],
+    tagsEn: ['Medicine', 'Lab Test', 'Baby Care', 'Health Item', 'Emergency', 'Settled']
+  },
+  hardware: {
+    labelHi: 'हार्डवेयर / इलेक्ट्रिकल',
+    labelEn: 'Hardware / Electrical',
+    tagsHi: ['पाइप / फिटिंग', 'पेंट', 'तार / स्विच', 'सीमेंट / सरिया', 'मज़दूरी', 'हिसाब क्लियर'],
+    tagsEn: ['Pipes', 'Paint', 'Wire / Switch', 'Cement', 'Labor', 'Settled']
+  },
+  dairy: {
+    labelHi: 'डेयरी / दूध की दुकान',
+    labelEn: 'Dairy / Milk Shop',
+    tagsHi: ['दूध', 'दही', 'घी / मक्खन', 'पनीर', 'महीने का कार्ड', 'हिसाब क्लियर'],
+    tagsEn: ['Milk', 'Curd', 'Ghee / Butter', 'Paneer', 'Monthly Plan', 'Settled']
+  },
+  clothing: {
+    labelHi: 'कपड़े / रेडीमेड',
+    labelEn: 'Clothing / Apparel',
+    tagsHi: ['शर्ट / पैंट', 'साड़ी', 'बच्चों के कपड़े', 'सिलाई', 'त्योहार', 'हिसाब क्लियर'],
+    tagsEn: ['Shirt / Pant', 'Saree', 'Kids Wear', 'Tailoring', 'Festive', 'Settled']
+  },
+  general: {
+    labelHi: 'कोई भी बिज़नेस',
+    labelEn: 'General Business',
+    tagsHi: ['सामान', 'सर्विस', 'एडवांस', 'नकद उधार', 'ट्रांसपोर्ट', 'हिसाब क्लियर'],
+    tagsEn: ['Items', 'Service', 'Advance', 'Cash Loan', 'Transport', 'Settled']
+  }
+};
+
+export const DEFAULT_TAGS = SHOP_TYPE_PRESETS.kirana.tagsHi;
 
 const INITIAL_SHOP = {
   isConfigured: false,
@@ -8,69 +50,119 @@ const INITIAL_SHOP = {
   phone: '',
   upiId: '',
   address: '',
-  logo: null
+  logo: null,
+  shopType: 'kirana',
+  customTags: DEFAULT_TAGS,
+  billFooter: '',
+  includeWatermark: true,
+  defaultCreditLimit: 3000,
+  lastBackupAt: null
 };
 
-// Completely empty seed data for a clean production app
-const INITIAL_CUSTOMERS = [];
-const INITIAL_TRANSACTIONS = [];
+const makeId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+const safeLoad = (key, fallback) => {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+const safeSave = (key, value) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const normalizeCustomer = (c) => ({
+  ...c,
+  accountType: c.accountType || 'customer',
+  openingBalance: Number(c.openingBalance) || 0,
+  creditLimit: Number(c.creditLimit) || 3000,
+  notes: c.notes || '',
+  favorite: Boolean(c.favorite),
+  lastRemindedAt: c.lastRemindedAt || null,
+  archived: Boolean(c.archived)
+});
+
+const normalizeTransaction = (tx) => ({
+  ...tx,
+  amount: Math.abs(Number(tx.amount) || 0),
+  paymentMode: tx.paymentMode || (tx.type === 'diya' ? 'credit' : 'cash'),
+  items: Array.isArray(tx.items) ? tx.items : []
+});
 
 const KhataContext = createContext();
 
 export const KhataProvider = ({ children }) => {
-  const [shop, setShop] = useState(() => {
-    const saved = localStorage.getItem('altum_shop');
-    return saved ? JSON.parse(saved) : INITIAL_SHOP;
-  });
+  const [shop, setShop] = useState(() => ({
+    ...INITIAL_SHOP,
+    ...safeLoad('altum_shop', {})
+  }));
 
-  const [customers, setCustomers] = useState(() => {
-    const saved = localStorage.getItem('altum_customers');
-    if (!saved) return INITIAL_CUSTOMERS;
-    try {
-      const parsed = JSON.parse(saved);
-      // Automatically purge legacy sample profiles if still present
-      const cleaned = parsed.filter(c => !['cust-1', 'cust-2', 'cust-3'].includes(c.id));
-      return cleaned;
-    } catch {
-      return INITIAL_CUSTOMERS;
-    }
+  const [customersRaw, setCustomersRaw] = useState(() => {
+    const saved = safeLoad('altum_customers', []);
+    if (!Array.isArray(saved)) return [];
+    return saved
+      .filter((c) => !['cust-1', 'cust-2', 'cust-3'].includes(c.id))
+      .map(normalizeCustomer);
   });
 
   const [transactions, setTransactions] = useState(() => {
-    const saved = localStorage.getItem('altum_transactions');
-    if (!saved) return INITIAL_TRANSACTIONS;
-    try {
-      const parsed = JSON.parse(saved);
-      // Automatically purge legacy sample transactions if still present
-      const cleaned = parsed.filter(t => !['tx-1', 'tx-2', 'tx-3', 'tx-4', 'tx-5'].includes(t.id));
-      return cleaned;
-    } catch {
-      return INITIAL_TRANSACTIONS;
-    }
+    const saved = safeLoad('altum_transactions', []);
+    if (!Array.isArray(saved)) return [];
+    return saved
+      .filter((t) => !['tx-1', 'tx-2', 'tx-3', 'tx-4', 'tx-5'].includes(t.id))
+      .map(normalizeTransaction);
   });
 
+  const [cashbook, setCashbook] = useState(() => {
+    const saved = safeLoad('altum_cashbook', []);
+    return Array.isArray(saved) ? saved : [];
+  });
+
+  const [storageWarning, setStorageWarning] = useState(false);
+
   useEffect(() => {
-    localStorage.setItem('altum_shop', JSON.stringify(shop));
+    if (!safeSave('altum_shop', shop)) setStorageWarning(true);
   }, [shop]);
 
   useEffect(() => {
-    localStorage.setItem('altum_customers', JSON.stringify(customers));
-  }, [customers]);
+    if (!safeSave('altum_customers', customersRaw)) setStorageWarning(true);
+  }, [customersRaw]);
 
   useEffect(() => {
-    localStorage.setItem('altum_transactions', JSON.stringify(transactions));
+    if (!safeSave('altum_transactions', transactions)) setStorageWarning(true);
   }, [transactions]);
 
-  // Aggregate live customer balances & totals
-  const customerMap = useMemo(() => {
+  useEffect(() => {
+    if (!safeSave('altum_cashbook', cashbook)) setStorageWarning(true);
+  }, [cashbook]);
+
+  // Live aggregated balances including openingBalance
+  const accountMap = useMemo(() => {
     const map = {};
-    customers.forEach((c) => {
-      map[c.id] = { ...c, balance: 0, totalDiya: 0, totalLiya: 0, lastTxDate: null };
+    customersRaw.forEach((c) => {
+      const opening = Number(c.openingBalance) || 0;
+      map[c.id] = {
+        ...c,
+        balance: opening,
+        totalDiya: opening > 0 ? opening : 0,
+        totalLiya: opening < 0 ? Math.abs(opening) : 0,
+        txCount: 0,
+        lastTxDate: null
+      };
     });
 
     transactions.forEach((tx) => {
       if (!map[tx.customerId]) return;
       const amt = Number(tx.amount) || 0;
+      map[tx.customerId].txCount += 1;
       if (tx.type === 'diya') {
         map[tx.customerId].balance += amt;
         map[tx.customerId].totalDiya += amt;
@@ -84,126 +176,347 @@ export const KhataProvider = ({ children }) => {
     });
 
     return map;
-  }, [customers, transactions]);
+  }, [customersRaw, transactions]);
 
-  const customerListWithBalance = useMemo(() => {
-    return Object.values(customerMap).sort((a, b) => b.balance - a.balance);
-  }, [customerMap]);
+  const allAccounts = useMemo(() => {
+    return Object.values(accountMap).sort((a, b) => b.balance - a.balance);
+  }, [accountMap]);
 
-  const totalReceivables = useMemo(() => {
-    return customerListWithBalance.reduce((acc, curr) => acc + Math.max(0, curr.balance), 0);
-  }, [customerListWithBalance]);
+  const customers = useMemo(
+    () => allAccounts.filter((c) => !c.archived && c.accountType !== 'supplier'),
+    [allAccounts]
+  );
+
+  const suppliers = useMemo(
+    () => allAccounts.filter((c) => !c.archived && c.accountType === 'supplier'),
+    [allAccounts]
+  );
+
+  const archivedCustomers = useMemo(
+    () => allAccounts.filter((c) => c.archived),
+    [allAccounts]
+  );
+
+  const totalReceivables = useMemo(
+    () => customers.reduce((acc, curr) => acc + Math.max(0, curr.balance), 0),
+    [customers]
+  );
+
+  const totalPayables = useMemo(
+    () => suppliers.reduce((acc, curr) => acc + Math.max(0, curr.balance), 0),
+    [suppliers]
+  );
+
+  const todayStr = new Date().toDateString();
 
   const todayCollected = useMemo(() => {
-    const todayStr = new Date().toDateString();
     return transactions
       .filter((tx) => tx.type === 'liya' && new Date(tx.date).toDateString() === todayStr)
       .reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
-  }, [transactions]);
+  }, [transactions, todayStr]);
 
-  const addCustomer = ({ name, nickname, phone, village, creditLimit, photo, promiseDate }) => {
-    const newCust = {
-      id: `cust-${Date.now()}`,
-      name: name.trim(),
-      nickname: (nickname || '').trim(),
-      phone: (phone || '').trim(),
-      village: (village || 'गाँव').trim(),
-      creditLimit: Number(creditLimit) || 3000,
-      photo: photo || null,
-      promiseDate: promiseDate || '',
+  const todayGiven = useMemo(() => {
+    return transactions
+      .filter((tx) => tx.type === 'diya' && new Date(tx.date).toDateString() === todayStr)
+      .reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
+  }, [transactions, todayStr]);
+
+  // CRUD: Customers & Suppliers
+  const addCustomer = useCallback((payload) => {
+    const newCust = normalizeCustomer({
+      id: makeId('cust'),
+      name: (payload.name || '').trim(),
+      nickname: (payload.nickname || '').trim(),
+      phone: (payload.phone || '').trim(),
+      village: (payload.village || '').trim() || 'गाँव',
+      creditLimit: Number(payload.creditLimit) || Number(shop.defaultCreditLimit) || 3000,
+      openingBalance: Number(payload.openingBalance) || 0,
+      accountType: payload.accountType || 'customer',
+      notes: (payload.notes || '').trim(),
+      photo: payload.photo || null,
+      promiseDate: payload.promiseDate || '',
+      favorite: Boolean(payload.favorite),
+      lastRemindedAt: null,
+      archived: false,
       createdAt: new Date().toISOString()
-    };
-    setCustomers((prev) => [newCust, ...prev]);
+    });
+    setCustomersRaw((prev) => [newCust, ...prev]);
     triggerHaptic('success');
     return newCust;
-  };
+  }, [shop.defaultCreditLimit]);
 
-  // Delete Customer & Cascade delete all their transactions
-  const deleteCustomer = (customerId) => {
-    setCustomers((prev) => prev.filter((c) => c.id !== customerId));
+  const updateCustomer = useCallback((id, patch) => {
+    setCustomersRaw((prev) =>
+      prev.map((c) => (c.id === id ? normalizeCustomer({ ...c, ...patch, id }) : c))
+    );
+    triggerHaptic('success');
+  }, []);
+
+  const toggleFavorite = useCallback((id) => {
+    setCustomersRaw((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, favorite: !c.favorite } : c))
+    );
+    triggerHaptic('selection');
+  }, []);
+
+  const archiveCustomer = useCallback((id) => {
+    setCustomersRaw((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, archived: true } : c))
+    );
+    triggerHaptic('medium');
+  }, []);
+
+  const restoreCustomer = useCallback((id) => {
+    setCustomersRaw((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, archived: false } : c))
+    );
+    triggerHaptic('success');
+  }, []);
+
+  const markReminded = useCallback((id) => {
+    setCustomersRaw((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, lastRemindedAt: new Date().toISOString() } : c))
+    );
+  }, []);
+
+  // Delete returns full snapshot for 5s Undo!
+  const deleteCustomer = useCallback((customerId) => {
+    const cust = customersRaw.find((c) => c.id === customerId) || null;
+    const custTxs = transactions.filter((t) => t.customerId === customerId);
+    setCustomersRaw((prev) => prev.filter((c) => c.id !== customerId));
     setTransactions((prev) => prev.filter((t) => t.customerId !== customerId));
     triggerHaptic('heavy');
-  };
+    return cust ? { customer: cust, transactions: custTxs } : null;
+  }, [customersRaw, transactions]);
 
-  const addTransaction = ({ customerId, type, amount, tag, note }) => {
-    const newTx = {
-      id: `tx-${Date.now()}`,
+  const restoreDeletedCustomer = useCallback((snapshot) => {
+    if (!snapshot?.customer) return;
+    setCustomersRaw((prev) => {
+      if (prev.some((c) => c.id === snapshot.customer.id)) return prev;
+      return [snapshot.customer, ...prev];
+    });
+    if (Array.isArray(snapshot.transactions) && snapshot.transactions.length > 0) {
+      setTransactions((prev) => {
+        const existingIds = new Set(prev.map((t) => t.id));
+        const restored = snapshot.transactions.filter((t) => !existingIds.has(t.id));
+        return [...restored, ...prev];
+      });
+    }
+    triggerHaptic('success');
+  }, []);
+
+  // CRUD: Transactions
+  const addTransaction = useCallback(({ customerId, type, amount, tag, note, date, paymentMode, items }) => {
+    const resolvedDate =
+      date && !Number.isNaN(new Date(date).getTime())
+        ? new Date(date).toISOString()
+        : new Date().toISOString();
+
+    const newTx = normalizeTransaction({
+      id: makeId('tx'),
       customerId,
       type,
       amount: Math.abs(Number(amount)),
-      tag: tag || (type === 'diya' ? 'राशन' : 'जमा'),
+      tag: tag || (type === 'diya' ? (shop.customTags?.[0] || 'राशन') : 'हिसाब क्लियर'),
       note: (note || '').trim(),
-      date: new Date().toISOString()
-    };
+      date: resolvedDate,
+      paymentMode: paymentMode || (type === 'diya' ? 'credit' : 'cash'),
+      items: Array.isArray(items) ? items : []
+    });
     setTransactions((prev) => [newTx, ...prev]);
     triggerHaptic(type === 'liya' ? 'success' : 'medium');
     return newTx;
-  };
+  }, [shop.customTags]);
 
-  const settleCustomerAccount = (customerId) => {
-    const cust = customerMap[customerId];
-    if (!cust || cust.balance <= 0) return;
+  const updateTransaction = useCallback((id, patch) => {
+    setTransactions((prev) =>
+      prev.map((tx) =>
+        tx.id === id
+          ? normalizeTransaction({ ...tx, ...patch, id, updatedAt: new Date().toISOString() })
+          : tx
+      )
+    );
+    triggerHaptic('success');
+  }, []);
 
-    addTransaction({
+  const settleCustomerAccount = useCallback((customerId, paymentMode = 'cash') => {
+    const cust = accountMap[customerId];
+    if (!cust || cust.balance <= 0) return null;
+
+    const tx = addTransaction({
       customerId,
       type: 'liya',
       amount: cust.balance,
-      tag: 'पूरा चुकता',
-      note: 'खाता पूरा चुकता किया गया'
+      tag: 'पूरा क्लियर',
+      note: 'खाता पूरा चुकता किया',
+      paymentMode
     });
     triggerHaptic('success');
-  };
+    return tx;
+  }, [accountMap, addTransaction]);
 
-  const deleteTransaction = (id) => {
+  // Delete returns transaction snapshot for Undo
+  const deleteTransaction = useCallback((id) => {
+    const tx = transactions.find((t) => t.id === id) || null;
     setTransactions((prev) => prev.filter((t) => t.id !== id));
     triggerHaptic('selection');
-  };
+    return tx;
+  }, [transactions]);
 
-  const setupShop = (details) => {
-    setShop({
-      ...details,
-      isConfigured: true
+  const restoreDeletedTransaction = useCallback((tx) => {
+    if (!tx) return;
+    setTransactions((prev) => {
+      if (prev.some((item) => item.id === tx.id)) return prev;
+      return [tx, ...prev];
     });
     triggerHaptic('success');
-  };
+  }, []);
 
-  // Clean wipe of all data (including local storage)
-  const purgeAllData = () => {
-    localStorage.removeItem('altum_customers');
-    localStorage.removeItem('altum_transactions');
-    setCustomers([]);
+  // CRUD: Cashbook (रोज़नामचा — walk-in cash/UPI sales & expenses)
+  const addCashbookEntry = useCallback(({ type, amount, category, note, paymentMode = 'cash', date }) => {
+    const resolvedDate =
+      date && !Number.isNaN(new Date(date).getTime())
+        ? new Date(date).toISOString()
+        : new Date().toISOString();
+
+    const entry = {
+      id: makeId('cb'),
+      type: type === 'expense' ? 'expense' : 'sale',
+      amount: Math.abs(Number(amount) || 0),
+      category: category || (type === 'expense' ? 'खर्च' : 'नकद बिक्री'),
+      note: (note || '').trim(),
+      paymentMode,
+      date: resolvedDate
+    };
+    setCashbook((prev) => [entry, ...prev]);
+    triggerHaptic('success');
+    return entry;
+  }, []);
+
+  const deleteCashbookEntry = useCallback((id) => {
+    const entry = cashbook.find((e) => e.id === id) || null;
+    setCashbook((prev) => prev.filter((e) => e.id !== id));
+    triggerHaptic('selection');
+    return entry;
+  }, [cashbook]);
+
+  const restoreCashbookEntry = useCallback((entry) => {
+    if (!entry) return;
+    setCashbook((prev) => (prev.some((e) => e.id === entry.id) ? prev : [entry, ...prev]));
+    triggerHaptic('success');
+  }, []);
+
+  // Shop Profile & Settings
+  const setupShop = useCallback((details) => {
+    setShop((prev) => ({
+      ...prev,
+      ...details,
+      isConfigured: true
+    }));
+    triggerHaptic('success');
+  }, []);
+
+  const updateCustomTags = useCallback((tags) => {
+    const cleaned = Array.from(new Set(tags.map((t) => String(t).trim()).filter(Boolean)));
+    setShop((prev) => ({ ...prev, customTags: cleaned }));
+    triggerHaptic('selection');
+  }, []);
+
+  // Clean wipe
+  const purgeAllData = useCallback(() => {
+    try {
+      localStorage.removeItem('altum_customers');
+      localStorage.removeItem('altum_transactions');
+      localStorage.removeItem('altum_cashbook');
+    } catch {
+      // ignore
+    }
+    setCustomersRaw([]);
     setTransactions([]);
-    triggerHaptic('success');
-  };
+    setCashbook([]);
+    triggerHaptic('heavy');
+  }, []);
 
-  const backupData = () => {
-    const data = JSON.stringify({ shop, customers, transactions }, null, 2);
-    const blob = new Blob([data], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `AltumKhata_Backup_${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+  // Native Backup & Restore
+  const backupData = useCallback(async () => {
+    const exportedAt = await exportJsonBackup({
+      shop,
+      customers: customersRaw,
+      transactions,
+      cashbook
+    });
+    setShop((prev) => ({ ...prev, lastBackupAt: exportedAt }));
     triggerHaptic('success');
-  };
+    return exportedAt;
+  }, [shop, customersRaw, transactions, cashbook]);
+
+  const restoreFromBackup = useCallback((parsed, mode = 'merge') => {
+    const incomingCusts = (parsed.customers || []).map(normalizeCustomer);
+    const incomingTxs = (parsed.transactions || []).map(normalizeTransaction);
+    const incomingCb = Array.isArray(parsed.cashbook) ? parsed.cashbook : [];
+
+    if (mode === 'replace') {
+      if (parsed.shop) setShop({ ...INITIAL_SHOP, ...parsed.shop, isConfigured: true });
+      setCustomersRaw(incomingCusts);
+      setTransactions(incomingTxs);
+      setCashbook(incomingCb);
+    } else {
+      if (parsed.shop && !shop.isConfigured) {
+        setShop({ ...INITIAL_SHOP, ...parsed.shop, isConfigured: true });
+      }
+      setCustomersRaw((prev) => {
+        const ids = new Set(prev.map((c) => c.id));
+        return [...prev, ...incomingCusts.filter((c) => !ids.has(c.id))];
+      });
+      setTransactions((prev) => {
+        const ids = new Set(prev.map((t) => t.id));
+        return [...prev, ...incomingTxs.filter((t) => !ids.has(t.id))];
+      });
+      setCashbook((prev) => {
+        const ids = new Set(prev.map((e) => e.id));
+        return [...prev, ...incomingCb.filter((e) => !ids.has(e.id))];
+      });
+    }
+    triggerHaptic('success');
+  }, [shop.isConfigured]);
 
   return (
     <KhataContext.Provider
       value={{
         shop,
-        customers: customerListWithBalance,
+        customers,
+        suppliers,
+        archivedCustomers,
+        allAccounts,
         transactions,
+        cashbook,
         totalReceivables,
+        totalPayables,
         todayCollected,
+        todayGiven,
+        storageWarning,
+        clearStorageWarning: () => setStorageWarning(false),
         setupShop,
+        updateCustomTags,
         addCustomer,
+        updateCustomer,
+        toggleFavorite,
+        archiveCustomer,
+        restoreCustomer,
+        markReminded,
         deleteCustomer,
+        restoreDeletedCustomer,
         addTransaction,
+        updateTransaction,
         settleCustomerAccount,
         deleteTransaction,
+        restoreDeletedTransaction,
+        addCashbookEntry,
+        deleteCashbookEntry,
+        restoreCashbookEntry,
         purgeAllData,
-        backupData
+        backupData,
+        restoreFromBackup
       }}
     >
       {children}
