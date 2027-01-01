@@ -176,7 +176,8 @@ export const ReceiptModal = ({ isOpen, onClose, customer, shop, transactions = [
         onClose={onClose}
         maxWidth="max-w-lg"
         zIndex={9994}
-        maxHeight="max-h-[94dvh]"
+        height="h-[90dvh]"
+        maxHeight="max-h-[90dvh]"
       >
         {customer && (
           <div className="flex flex-col flex-1 min-h-0">

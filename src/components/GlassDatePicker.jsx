@@ -172,8 +172,8 @@ export const GlassDatePicker = ({ isOpen, onClose, value, onChange, title }) => 
           ))}
         </div>
 
-        {/* Calendar Grid */}
-        <div className="grid grid-cols-7 gap-1">
+        {/* Calendar Grid — fixed 6 rows so switching months never resizes the sheet */}
+        <div className="grid grid-cols-7 grid-rows-6 gap-1 h-[236px]">
           {Array.from({ length: startDayOffset }).map((_, i) => (
             <div key={`empty-${i}`} className="h-9" />
           ))}

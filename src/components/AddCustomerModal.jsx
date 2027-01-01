@@ -102,8 +102,15 @@ export const AddCustomerModal = ({
 
   return (
     <>
-      <GlassSheet isOpen={isOpen} onClose={onClose} maxWidth="max-w-lg" zIndex={9992}>
-        <div className="p-5 pt-2 overflow-y-auto no-scrollbar">
+      <GlassSheet
+        isOpen={isOpen}
+        onClose={onClose}
+        maxWidth="max-w-lg"
+        zIndex={9992}
+        height="h-[88dvh]"
+        maxHeight="max-h-[88dvh]"
+      >
+        <div className="p-5 pt-2 flex-1 min-h-0 overflow-y-auto no-scrollbar">
           {/* Header */}
           <div className="flex items-center justify-between pb-3 border-b border-glass">
             <div className="flex items-center gap-2.5">

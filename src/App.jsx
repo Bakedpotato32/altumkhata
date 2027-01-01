@@ -269,7 +269,7 @@ export function App() {
               />
             ) : (
               <img
-                src="/logo.png"
+                src="/icon.svg"
                 alt="AltumKhata"
                 className="w-10 h-10 rounded-2xl object-cover shadow-md shadow-indigo-500/25 border border-white/60 shrink-0"
               />

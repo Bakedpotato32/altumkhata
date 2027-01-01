@@ -64,7 +64,7 @@ export const SplashScreen = ({ onSkip }) => {
         >
           <div className="absolute -inset-3 rounded-[34px] bg-sky-300/30 blur-md pointer-events-none" />
           <img
-            src="/logo.png"
+            src="/icon.svg"
             alt="AltumKhata"
             className="relative w-24 h-24 rounded-[28px] object-cover shadow-2xl border border-white/60"
           />

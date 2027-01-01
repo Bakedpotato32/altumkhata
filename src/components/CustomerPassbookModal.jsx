@@ -105,7 +105,8 @@ export const CustomerPassbookModal = ({
         onClose={onClose}
         maxWidth="max-w-lg"
         zIndex={9990}
-        maxHeight="max-h-[94dvh]"
+        height="h-[90dvh]"
+        maxHeight="max-h-[90dvh]"
       >
         {customer && (
           <div className="flex flex-col flex-1 min-h-0">

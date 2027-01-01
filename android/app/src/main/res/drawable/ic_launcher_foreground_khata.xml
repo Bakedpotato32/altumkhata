@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Minimal Khatabook / Ledger Cover (safe-zone centered) -->
+    <!-- Book Body -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M39,28h30c3.31,0 6,2.69 6,6v40c0,3.31 -2.69,6 -6,6H39c-3.31,0 -6,-2.69 -6,-6V34c0,-3.31 2.69,-6 6,-6z" />
+
+    <!-- Spine Accent -->
+    <path
+        android:fillColor="#C7D2FE"
+        android:pathData="M39,28h2.5v52H39c-3.31,0 -6,-2.69 -6,-6V34c0,-3.31 2.69,-6 6,-6z" />
+
+    <!-- Bookmark Ribbon -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M62.5,28h5.5v13l-2.75,-2.4 -2.75,2.4z" />
+
+    <!-- Crisp Minimal Rupee Symbol (₹) -->
+    <path
+        android:strokeColor="#2563EB"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"
+        android:pathData="M48.5,46h16" />
+    <path
+        android:strokeColor="#2563EB"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"
+        android:pathData="M48.5,52h16" />
+    <path
+        android:strokeColor="#2563EB"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"
+        android:pathData="M53,46c6.5,0 8,2.6 8,6c0,4.5 -3.6,7 -9.8,7l9.8,9.5" />
+
+    <!-- Subtle Bottom Ledger Line -->
+    <path
+        android:fillColor="#E0E7FF"
+        android:pathData="M48,72.5h19a1,1 0 0,1 0,2h-19a1,1 0 0,1 0,-2z" />
+</vector>

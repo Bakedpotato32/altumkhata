@@ -40,8 +40,8 @@ export const RemindersModal = ({ isOpen, onClose, customers, shop, onMarkReminde
   const blurClass = hideBalances ? 'balance-hidden' : 'balance-visible';
 
   return (
-    <GlassSheet isOpen={isOpen} onClose={onClose} maxWidth="max-w-lg" zIndex={9993}>
-      <div className="p-4 pt-2 flex flex-col max-h-[84dvh]">
+    <GlassSheet isOpen={isOpen} onClose={onClose} maxWidth="max-w-lg" zIndex={9993} height="h-[82dvh]" maxHeight="max-h-[82dvh]">
+      <div className="p-4 pt-1 flex flex-col flex-1 min-h-0">
         <div className="flex items-center justify-between pb-3 border-b border-glass shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-600 flex items-center justify-center">

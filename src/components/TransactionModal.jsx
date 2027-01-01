@@ -315,7 +315,14 @@ export const TransactionModal = ({
 
   return (
     <>
-      <GlassSheet isOpen={isOpen} onClose={onClose} maxWidth="max-w-lg" zIndex={9992} maxHeight="max-h-[93dvh]">
+      <GlassSheet
+        isOpen={isOpen}
+        onClose={onClose}
+        maxWidth="max-w-lg"
+        zIndex={9992}
+        height="h-[90dvh]"
+        maxHeight="max-h-[90dvh]"
+      >
         {/* Unified Coral-Rose / Emerald Header */}
         <div
           className={`px-5 py-3.5 text-white flex items-center justify-between shrink-0 glass-sheen ${
@@ -348,41 +355,42 @@ export const TransactionModal = ({
           </button>
         </div>
 
+        {/* Fixed-Height Persistent Type Toggle */}
+        <div className="px-4 pt-3 pb-1 shrink-0">
+          <GlassSegmentedControl
+            layoutId="tx-type-toggle-persistent"
+            size="sm"
+            value={txType}
+            onChange={(val) => {
+              setTxType(val);
+              if (val === 'liya' && paymentMode === 'credit') setPaymentMode('cash');
+            }}
+            options={[
+              {
+                value: 'diya',
+                label: t.giveCredit,
+                icon: ArrowUpRight,
+                activeBgClass: 'bg-gradient-to-r from-rose-500 to-pink-600 shadow-rose-500/25'
+              },
+              {
+                value: 'liya',
+                label: t.receivePayment,
+                icon: ArrowDownLeft,
+                activeBgClass: 'bg-gradient-to-r from-emerald-500 to-teal-600 shadow-emerald-500/25'
+              }
+            ]}
+          />
+        </div>
+
         {/* Full-Height Spacious Step 1: Customer Picker OR Step 2: Entry Form */}
         {!selectedCustomer && !isEdit ? (
-          <div className="flex flex-col flex-1 min-h-0 p-4 space-y-3">
-            {/* Credit / Payment Toggle */}
-            <GlassSegmentedControl
-              layoutId="tx-type-toggle-step1"
-              size="sm"
-              value={txType}
-              onChange={(val) => {
-                setTxType(val);
-                if (val === 'liya' && paymentMode === 'credit') setPaymentMode('cash');
-              }}
-              options={[
-                {
-                  value: 'diya',
-                  label: t.giveCredit,
-                  icon: ArrowUpRight,
-                  activeBgClass: 'bg-gradient-to-r from-rose-500 to-pink-600 shadow-rose-500/25'
-                },
-                {
-                  value: 'liya',
-                  label: t.receivePayment,
-                  icon: ArrowDownLeft,
-                  activeBgClass: 'bg-gradient-to-r from-emerald-500 to-teal-600 shadow-emerald-500/25'
-                }
-              ]}
-            />
-
+          <div className="flex flex-col flex-1 min-h-0 px-4 pt-2 pb-4 space-y-3">
             {/* Prominent Search + Quick Filter Pills */}
-            <div className="space-y-2 shrink-0">
+            <div className="space-y-2.5 shrink-0">
               <div className="relative">
                 <Search className="w-4.5 h-4.5 text-blue-600 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
-                  autoFocus
                   placeholder={t.searchPlaceholder}
                   value={customerSearch}
                   onChange={(e) => setCustomerSearch(e.target.value)}
@@ -435,7 +443,7 @@ export const TransactionModal = ({
             </div>
 
             {/* Roomy Scrollable Customer Cards */}
-            <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2 pb-2" style={{ minHeight: '42dvh' }}>
+            <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2 pb-2">
               {filteredCustomers.length === 0 ? (
                 <div className="py-12 text-center lg-surface rounded-3xl">
                   <p className="text-xs font-bold text-ink-muted">{t.noMatchingCustomers}</p>
@@ -512,38 +520,15 @@ export const TransactionModal = ({
             </div>
           </div>
         ) : (
-        /* Step 2: Spacious Entry Form */
+        /* Step 2: Spacious Entry Form with Pinned Footer */
         <form
           onSubmit={(e) => {
             e.preventDefault();
             commitTransaction(false);
           }}
-          className="p-4 space-y-3.5 overflow-y-auto no-scrollbar flex-1"
+          className="flex flex-col flex-1 min-h-0"
         >
-          {/* Instant Gave Credit ↔ Got Paid Switch */}
-          <GlassSegmentedControl
-            layoutId="tx-type-toggle"
-            size="sm"
-            value={txType}
-            onChange={(val) => {
-              setTxType(val);
-              if (val === 'liya' && paymentMode === 'credit') setPaymentMode('cash');
-            }}
-            options={[
-              {
-                value: 'diya',
-                label: t.giveCredit,
-                icon: ArrowUpRight,
-                activeBgClass: 'bg-gradient-to-r from-rose-500 to-pink-600 shadow-rose-500/25'
-              },
-              {
-                value: 'liya',
-                label: t.receivePayment,
-                icon: ArrowDownLeft,
-                activeBgClass: 'bg-gradient-to-r from-emerald-500 to-teal-600 shadow-emerald-500/25'
-              }
-            ]}
-          />
+          <div className="px-4 pt-2 pb-3 space-y-3.5 overflow-y-auto no-scrollbar flex-1 min-h-0">
 
           {/* Selected Customer Banner */}
           {selectedCustomer && (
@@ -899,9 +884,10 @@ export const TransactionModal = ({
             onChange={(e) => setNote(e.target.value)}
             className="w-full px-3.5 py-2.5 rounded-2xl lg-input text-xs font-semibold"
           />
+          </div>
 
-          {/* Submit Buttons */}
-          <div className="grid grid-cols-[1fr_auto] gap-2 pt-1">
+          {/* Pinned Submit Buttons — always visible without scrolling */}
+          <div className="px-4 py-3 border-t border-glass grid grid-cols-[1fr_auto] gap-2 shrink-0 bg-white/30 dark:bg-slate-950/25 backdrop-blur-md">
             <button
               type="submit"
               disabled={!selectedCustomerId || computedAmount <= 0}
@@ -913,6 +899,11 @@ export const TransactionModal = ({
             >
               <Check className="w-4.5 h-4.5 stroke-[2.6]" />
               <span>{isEdit ? t.updateEntry : t.confirmEntry}</span>
+              {computedAmount > 0 && (
+                <span className="ml-1 px-2 py-0.5 rounded-lg bg-white/20 text-xs tabular-nums">
+                  {formatCurrency(computedAmount)}
+                </span>
+              )}
             </button>
 
             <button

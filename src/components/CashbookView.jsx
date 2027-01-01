@@ -298,7 +298,6 @@ export const CashbookView = ({
               type="number"
               inputMode="decimal"
               required
-              autoFocus
               placeholder="0"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}

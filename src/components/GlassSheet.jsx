@@ -16,7 +16,8 @@ export const GlassSheet = ({
   className = '',
   showHandle = true,
   allowDragClose = true,
-  maxHeight = 'max-h-[92dvh]'
+  maxHeight = 'max-h-[92dvh]',
+  height = ''
 }) => {
   // Lock body scroll while sheet is open
   useEffect(() => {
@@ -40,7 +41,7 @@ export const GlassSheet = ({
             key="backdrop"
             {...backdropTransition}
             onClick={onClose}
-            className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm"
+            className="absolute inset-0 bg-slate-950/52 backdrop-blur-[6px]"
           />
 
           {/* Glass Sheet Panel */}
@@ -49,19 +50,19 @@ export const GlassSheet = ({
             {...sheetTransition}
             drag={allowDragClose ? 'y' : false}
             dragConstraints={{ top: 0, bottom: 0 }}
-            dragElastic={{ top: 0.05, bottom: 0.45 }}
+            dragElastic={{ top: 0.04, bottom: 0.42 }}
             onDragEnd={(_, info) => {
               if (allowDragClose && (info.offset.y > 110 || info.velocity.y > 550)) {
                 onClose?.();
               }
             }}
             onClick={(e) => e.stopPropagation()}
-            className={`relative w-full ${maxWidth} ${maxHeight} lg-sheet rounded-t-[2rem] sm:rounded-[2rem] flex flex-col overflow-hidden pb-safe ${className}`}
+            className={`relative w-full ${maxWidth} ${height} ${maxHeight} lg-sheet rounded-t-[2.1rem] sm:rounded-[2.1rem] flex flex-col overflow-hidden pb-safe border-t border-white/60 dark:border-white/15 shadow-2xl ${className}`}
             style={{ touchAction: 'pan-y' }}
           >
             {showHandle && (
-              <div className="flex justify-center pt-2.5 pb-1 shrink-0 cursor-grab active:cursor-grabbing">
-                <div className="w-10 h-1 rounded-full bg-slate-400/45" />
+              <div className="flex justify-center pt-2.5 pb-1.5 shrink-0 cursor-grab active:cursor-grabbing">
+                <div className="w-11 h-1.5 rounded-full bg-slate-400/45 dark:bg-slate-500/50" />
               </div>
             )}
             {children}
