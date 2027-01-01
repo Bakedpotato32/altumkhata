@@ -1,5 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 import { Plus, Eye, EyeOff, Sun, Moon } from 'lucide-react';
@@ -22,7 +21,8 @@ import { GlassDock } from './components/GlassDock';
 import { GlassDialog } from './components/GlassDialog';
 import { PinLockScreen } from './components/PinLockScreen';
 import { triggerHaptic } from './utils/haptics';
-import { pageVariants, springs } from './utils/motion';
+import { handleTopBackPress } from './utils/backHandler';
+import { MOTION_TIMING } from './utils/motion';
 
 const TAB_ORDER = ['home', 'customers', 'reports', 'settings'];
 
@@ -62,13 +62,29 @@ export function App() {
   const { isDark, toggleTheme, hideBalances, toggleHideBalances } = useTheme();
   const { showToast } = useToast();
 
-  // Fast 0.95s Splash with Instant Skip
+  // Fast 0.92s Splash with guaranteed CSS fade-out unmount (zero stuck overlay)
   const [showSplash, setShowSplash] = useState(true);
+  const [splashExiting, setSplashExiting] = useState(false);
   const [isUnlocked, setIsUnlocked] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setShowSplash(false), 950);
-    return () => clearTimeout(timer);
+  const splashExitTimerRef = useRef(null);
+
+  const dismissSplash = useCallback(() => {
+    setSplashExiting((already) => {
+      if (already) return true;
+      splashExitTimerRef.current = setTimeout(() => {
+        setShowSplash(false);
+      }, MOTION_TIMING.splashExitMs);
+      return true;
+    });
   }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(dismissSplash, 920);
+    return () => {
+      clearTimeout(timer);
+      if (splashExitTimerRef.current) clearTimeout(splashExitTimerRef.current);
+    };
+  }, [dismissSplash]);
 
   useEffect(() => {
     if (!storageWarning) return;
@@ -135,6 +151,9 @@ export function App() {
     let listenerHandle = null;
 
     CapApp.addListener('backButton', () => {
+      // First dismiss any topmost open sheet, dialog, picker, or action menu
+      if (handleTopBackPress()) return;
+
       const s = stateRef.current;
       if (s.dialogNotice) return setDialogNotice(null);
       if (s.isRemindersOpen) return setIsRemindersOpen(false);
@@ -227,35 +246,37 @@ export function App() {
     ? activeAccountList.find((c) => c.id === activePassbookCustomer.id) || null
     : null;
 
+  const liveReceiptCustomer = receiptCustomer
+    ? activeAccountList.find((c) => c.id === receiptCustomer.id) || null
+    : null;
+
+  const isLocked = Boolean(shop.isConfigured && shop.pinEnabled && shop.pinCode && !isUnlocked);
+
   return (
     <div className="min-h-[100dvh] relative pb-dock-safe max-w-md mx-auto">
       {/* Lightweight Static Liquid Mesh Aurora Background (0% GPU animation cost) */}
       <div className="liquid-mesh-bg" />
 
-      {/* Fast Splash Screen (app mounts after splash fades for zero boot lag) */}
-      <AnimatePresence>
-        {showSplash && <SplashScreen onSkip={() => setShowSplash(false)} />}
-      </AnimatePresence>
+      {/* Fast Splash Screen (guaranteed unmount with pointer-events: none while fading) */}
+      {showSplash && <SplashScreen exiting={splashExiting} onSkip={dismissSplash} />}
 
-      {!showSplash && (
+      {!showSplash && isLocked && (
+        <PinLockScreen
+          mode="unlock"
+          expectedPin={shop.pinCode}
+          onUnlock={() => setIsUnlocked(true)}
+        />
+      )}
+
+      {!showSplash && !isLocked && (
         <>
-          {/* 4-Digit Liquid Glass App Lock */}
-          {shop.isConfigured && shop.pinEnabled && shop.pinCode && !isUnlocked && (
-            <PinLockScreen
-              mode="unlock"
-              expectedPin={shop.pinCode}
-              onUnlock={() => setIsUnlocked(true)}
-            />
-          )}
-
           {/* Onboarding Wizard */}
           <OnboardingModal isOpen={!shop.isConfigured} onComplete={setupShop} />
 
       {/* Sticky Scroll-Aware Liquid Glass Header */}
       <header
-        className={`sticky top-0 z-40 pt-safe px-4 pb-2.5 transition-all duration-300 ${
-          isScrolled ? 'lg-elevated border-x-0 border-t-0 rounded-b-3xl' : 'bg-transparent'
-        }`}
+        data-scrolled={isScrolled ? 'true' : 'false'}
+        className="lg-header-surface sticky top-0 z-40 pt-safe px-4 pb-2.5 rounded-b-3xl"
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -288,70 +309,58 @@ export function App() {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <motion.button
+            <button
               type="button"
-              whileTap={{ scale: 0.88 }}
-              transition={springs.snappy}
               onClick={toggleHideBalances}
               title={hideBalances ? t.showBalances : t.hideBalances}
-              className="w-8 h-8 rounded-full lg-pill flex items-center justify-center text-ink-secondary"
+              className="w-8 h-8 rounded-full lg-pill flex items-center justify-center text-ink-secondary press-btn"
             >
               {hideBalances ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </motion.button>
+            </button>
 
-            <motion.button
+            <button
               type="button"
-              whileTap={{ scale: 0.88 }}
-              transition={springs.snappy}
               onClick={toggleTheme}
               title={t.appearance}
-              className="w-8 h-8 rounded-full lg-pill flex items-center justify-center text-ink-secondary"
+              className="w-8 h-8 rounded-full lg-pill flex items-center justify-center text-ink-secondary press-btn"
             >
               {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
-            </motion.button>
+            </button>
 
-            <motion.button
+            <button
               type="button"
-              whileTap={{ scale: 0.9 }}
-              transition={springs.snappy}
               onClick={() => {
                 triggerHaptic('selection');
                 toggleLanguage();
               }}
-              className="w-8 h-8 rounded-full lg-pill flex items-center justify-center text-ink font-extrabold text-[11px]"
+              className="w-8 h-8 rounded-full lg-pill flex items-center justify-center text-ink font-extrabold text-[11px] press-btn"
             >
               {lang === 'hi' ? 'EN' : 'हि'}
-            </motion.button>
+            </button>
 
-            <motion.button
+            <button
               type="button"
-              whileTap={{ scale: 0.92 }}
-              transition={springs.snappy}
               onClick={() => {
                 triggerHaptic('medium');
                 openAddCustomer('customer');
               }}
-              className="h-8 px-2.5 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-[11px] font-extrabold shadow-md shadow-blue-500/25 flex items-center gap-1 glass-sheen"
+              className="h-8 px-2.5 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-[11px] font-extrabold shadow-md shadow-blue-500/25 flex items-center gap-1 glass-sheen press-btn"
             >
               <Plus className="w-3.5 h-3.5 stroke-[2.6]" />
               <span>{t.addCustomerShort}</span>
-            </motion.button>
+            </button>
           </div>
         </div>
       </header>
 
-      {/* Main Content — Instant non-blocking tab switch for Android WebView */}
+      {/* Main Content — Instant GPU-composited tab transitions */}
       <main className="px-4 pt-1">
         {currentTab === 'home' && (
-          <motion.div
-            key="tab-home"
-            initial={{ opacity: 0.92, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-          >
+          <div key="tab-home" className="anim-view">
             <HomeView
               shop={shop}
-              customers={activeAccountList}
+              customers={customers}
+              accountsForLookup={activeAccountList}
               transactions={transactions}
               totalReceivables={totalReceivables}
               totalPayables={totalPayables}
@@ -362,16 +371,11 @@ export function App() {
               onSelectCustomer={(c) => setActivePassbookCustomer(c)}
               onMarkReminded={markReminded}
             />
-          </motion.div>
+          </div>
         )}
 
         {currentTab === 'customers' && (
-          <motion.div
-            key="tab-customers"
-            initial={{ opacity: 0.92, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-          >
+          <div key="tab-customers" className="anim-view">
             <CustomersView
               shop={shop}
               customers={customers}
@@ -384,16 +388,11 @@ export function App() {
               onMarkReminded={markReminded}
               onOpenReminders={() => setIsRemindersOpen(true)}
             />
-          </motion.div>
+          </div>
         )}
 
         {currentTab === 'reports' && (
-          <motion.div
-            key="tab-reports"
-            initial={{ opacity: 0.92, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-          >
+          <div key="tab-reports" className="anim-view">
             <ReportsView
               customers={customers}
               allAccounts={allAccounts}
@@ -403,18 +402,13 @@ export function App() {
               onAddCashbookEntry={addCashbookEntry}
               onDeleteCashbookEntry={handleDeleteCashbookEntry}
             />
-          </motion.div>
+          </div>
         )}
 
         {currentTab === 'settings' && (
-          <motion.div
-            key="tab-settings"
-            initial={{ opacity: 0.92, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <SettingsView />
-          </motion.div>
+          <div key="tab-settings" className="anim-view">
+            <SettingsView onPinCreated={() => setIsUnlocked(true)} />
+          </div>
         )}
       </main>
 
@@ -487,9 +481,9 @@ export function App() {
       />
 
       <ReceiptModal
-        isOpen={Boolean(receiptCustomer)}
+        isOpen={Boolean(liveReceiptCustomer)}
         onClose={() => setReceiptCustomer(null)}
-        customer={receiptCustomer}
+        customer={liveReceiptCustomer}
         shop={shop}
         transactions={transactions}
       />

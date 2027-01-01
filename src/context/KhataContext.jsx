@@ -79,11 +79,30 @@ const safeSave = (key, value) => {
   }
 };
 
+const parseCreditLimit = (val, fallback = 3000) => {
+  if (val === 0 || val === '0') return 0;
+  const n = Number(val);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+};
+
+const safeParseDate = (value) => {
+  if (!value) return null;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
+  const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (match) {
+    const local = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    return Number.isNaN(local.getTime()) ? null : local;
+  }
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+
 const normalizeCustomer = (c) => ({
   ...c,
+  id: c.id || makeId('cust'),
   accountType: c.accountType || 'customer',
   openingBalance: Number(c.openingBalance) || 0,
-  creditLimit: Number(c.creditLimit) || 3000,
+  creditLimit: parseCreditLimit(c.creditLimit, 3000),
   notes: c.notes || '',
   favorite: Boolean(c.favorite),
   lastRemindedAt: c.lastRemindedAt || null,
@@ -92,6 +111,7 @@ const normalizeCustomer = (c) => ({
 
 const normalizeTransaction = (tx) => ({
   ...tx,
+  id: tx.id || makeId('tx'),
   amount: Math.abs(Number(tx.amount) || 0),
   paymentMode: tx.paymentMode || (tx.type === 'diya' ? 'credit' : 'cash'),
   items: Array.isArray(tx.items) ? tx.items : []
@@ -170,7 +190,9 @@ export const KhataProvider = ({ children }) => {
         map[tx.customerId].balance -= amt;
         map[tx.customerId].totalLiya += amt;
       }
-      if (!map[tx.customerId].lastTxDate || new Date(tx.date) > new Date(map[tx.customerId].lastTxDate)) {
+      const txDate = safeParseDate(tx.date);
+      const prevLast = safeParseDate(map[tx.customerId].lastTxDate);
+      if (txDate && (!prevLast || txDate > prevLast)) {
         map[tx.customerId].lastTxDate = tx.date;
       }
     });
@@ -209,27 +231,41 @@ export const KhataProvider = ({ children }) => {
 
   const todayStr = new Date().toDateString();
 
+  const customerIdSet = useMemo(
+    () => new Set(customers.map((c) => c.id)),
+    [customers]
+  );
+
   const todayCollected = useMemo(() => {
     return transactions
-      .filter((tx) => tx.type === 'liya' && new Date(tx.date).toDateString() === todayStr)
+      .filter((tx) => {
+        if (tx.type !== 'liya' || !customerIdSet.has(tx.customerId)) return false;
+        const d = safeParseDate(tx.date);
+        return d && d.toDateString() === todayStr;
+      })
       .reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
-  }, [transactions, todayStr]);
+  }, [transactions, customerIdSet, todayStr]);
 
   const todayGiven = useMemo(() => {
     return transactions
-      .filter((tx) => tx.type === 'diya' && new Date(tx.date).toDateString() === todayStr)
+      .filter((tx) => {
+        if (tx.type !== 'diya' || !customerIdSet.has(tx.customerId)) return false;
+        const d = safeParseDate(tx.date);
+        return d && d.toDateString() === todayStr;
+      })
       .reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
-  }, [transactions, todayStr]);
+  }, [transactions, customerIdSet, todayStr]);
 
   // CRUD: Customers & Suppliers
   const addCustomer = useCallback((payload) => {
+    const fallbackLimit = parseCreditLimit(shop.defaultCreditLimit, 3000);
     const newCust = normalizeCustomer({
       id: makeId('cust'),
       name: (payload.name || '').trim(),
       nickname: (payload.nickname || '').trim(),
       phone: (payload.phone || '').trim(),
       village: (payload.village || '').trim() || 'गाँव',
-      creditLimit: Number(payload.creditLimit) || Number(shop.defaultCreditLimit) || 3000,
+      creditLimit: parseCreditLimit(payload.creditLimit, fallbackLimit),
       openingBalance: Number(payload.openingBalance) || 0,
       accountType: payload.accountType || 'customer',
       notes: (payload.notes || '').trim(),
@@ -307,10 +343,8 @@ export const KhataProvider = ({ children }) => {
 
   // CRUD: Transactions
   const addTransaction = useCallback(({ customerId, type, amount, tag, note, date, paymentMode, items }) => {
-    const resolvedDate =
-      date && !Number.isNaN(new Date(date).getTime())
-        ? new Date(date).toISOString()
-        : new Date().toISOString();
+    const parsed = safeParseDate(date);
+    const resolvedDate = parsed ? parsed.toISOString() : new Date().toISOString();
 
     const newTx = normalizeTransaction({
       id: makeId('tx'),
@@ -339,7 +373,7 @@ export const KhataProvider = ({ children }) => {
     triggerHaptic('success');
   }, []);
 
-  const settleCustomerAccount = useCallback((customerId, paymentMode = 'cash') => {
+  const settleCustomerAccount = useCallback((customerId, paymentMode = 'cash', lang = 'hi') => {
     const cust = accountMap[customerId];
     if (!cust || cust.balance <= 0) return null;
 
@@ -347,8 +381,8 @@ export const KhataProvider = ({ children }) => {
       customerId,
       type: 'liya',
       amount: cust.balance,
-      tag: 'पूरा क्लियर',
-      note: 'खाता पूरा चुकता किया',
+      tag: lang === 'en' ? 'Settled' : 'पूरा क्लियर',
+      note: lang === 'en' ? 'Account settled in full' : 'खाता पूरा चुकता किया',
       paymentMode
     });
     triggerHaptic('success');
@@ -453,7 +487,9 @@ export const KhataProvider = ({ children }) => {
   const restoreFromBackup = useCallback((parsed, mode = 'merge') => {
     const incomingCusts = (parsed.customers || []).map(normalizeCustomer);
     const incomingTxs = (parsed.transactions || []).map(normalizeTransaction);
-    const incomingCb = Array.isArray(parsed.cashbook) ? parsed.cashbook : [];
+    const incomingCb = Array.isArray(parsed.cashbook)
+      ? parsed.cashbook.map((e) => ({ ...e, id: e.id || makeId('cb'), amount: Math.abs(Number(e.amount) || 0) }))
+      : [];
 
     if (mode === 'replace') {
       if (parsed.shop) setShop({ ...INITIAL_SHOP, ...parsed.shop, isConfigured: true });

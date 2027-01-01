@@ -1,5 +1,4 @@
 import React, { useState, useMemo } from 'react';
-import { motion } from 'framer-motion';
 import {
   BarChart3,
   BookOpen,
@@ -27,7 +26,7 @@ export const ReportsView = ({
   onAddCashbookEntry,
   onDeleteCashbookEntry
 }) => {
-  const { lang, t } = useLanguage();
+  const { lang, t, weekdayNames } = useLanguage();
   const { hideBalances } = useTheme();
   const { showToast } = useToast();
   const isHi = lang === 'hi';
@@ -36,18 +35,31 @@ export const ReportsView = ({
   const [subTab, setSubTab] = useState('analytics'); // 'analytics' | 'cashbook'
   const [period, setPeriod] = useState('7d'); // 'today' | '7d' | '30d' | 'all'
 
-  // Filter transactions by selected period
+  // Only include customer transactions in cashbook drawer & customer analytics
+  const customerIdSet = useMemo(() => new Set(customers.map((c) => c.id)), [customers]);
+  const customerTxs = useMemo(
+    () => transactions.filter((tx) => customerIdSet.has(tx.customerId)),
+    [transactions, customerIdSet]
+  );
+
+  // Filter transactions by selected period (aligned to local day starts, excludes future dates)
   const filteredTxs = useMemo(() => {
-    const now = new Date();
-    now.setHours(0, 0, 0, 0);
-    return transactions.filter((tx) => {
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const tomorrowStart = new Date(todayStart);
+    tomorrowStart.setDate(tomorrowStart.getDate() + 1);
+    return customerTxs.filter((tx) => {
       const txDate = new Date(tx.date);
-      if (period === 'today') return txDate >= now;
-      if (period === '7d') return now - txDate <= 6 * 86400000;
-      if (period === '30d') return now - txDate <= 29 * 86400000;
+      if (Number.isNaN(txDate.getTime())) return false;
+      if (period === 'today') return txDate >= todayStart && txDate < tomorrowStart;
+      const txDayStart = new Date(txDate);
+      txDayStart.setHours(0, 0, 0, 0);
+      const diffMs = todayStart - txDayStart;
+      if (period === '7d') return diffMs >= 0 && diffMs <= 6 * 86400000;
+      if (period === '30d') return diffMs >= 0 && diffMs <= 29 * 86400000;
       return true;
     });
-  }, [transactions, period]);
+  }, [customerTxs, period]);
 
   const summary = useMemo(() => {
     const given = filteredTxs
@@ -61,7 +73,7 @@ export const ReportsView = ({
     return { given, got, net: got - given, efficiency };
   }, [filteredTxs]);
 
-  // 7-day bar buckets for crisp animated chart
+  // 7-day bar buckets for crisp animated chart (safe Devanagari weekday names)
   const chartDays = useMemo(() => {
     const days = [];
     for (let i = 6; i >= 0; i--) {
@@ -70,7 +82,7 @@ export const ReportsView = ({
       d.setDate(d.getDate() - i);
       days.push({
         key: d.toDateString(),
-        label: d.toLocaleDateString(isHi ? 'hi-IN' : 'en-IN', { weekday: 'short' }).slice(0, 2),
+        label: weekdayNames[d.getDay()],
         given: 0,
         got: 0
       });
@@ -79,15 +91,17 @@ export const ReportsView = ({
     days.forEach((d, idx) => {
       map[d.key] = idx;
     });
-    transactions.forEach((tx) => {
-      const idx = map[new Date(tx.date).toDateString()];
+    customerTxs.forEach((tx) => {
+      const txDate = new Date(tx.date);
+      if (Number.isNaN(txDate.getTime())) return;
+      const idx = map[txDate.toDateString()];
       if (idx === undefined) return;
       if (tx.type === 'diya') days[idx].given += Number(tx.amount) || 0;
       else days[idx].got += Number(tx.amount) || 0;
     });
     const maxVal = Math.max(100, ...days.flatMap((d) => [d.given, d.got]));
     return { days, maxVal };
-  }, [transactions, isHi]);
+  }, [customerTxs, weekdayNames]);
 
   // Aging analysis across due customers
   const aging = useMemo(() => {
@@ -97,7 +111,8 @@ export const ReportsView = ({
       .filter((c) => c.balance > 0)
       .forEach((c) => {
         const refDate = c.lastTxDate || c.createdAt;
-        const ageDays = Math.floor((now - new Date(refDate).getTime()) / 86400000);
+        const refTime = new Date(refDate).getTime();
+        const ageDays = Number.isNaN(refTime) ? 0 : Math.floor((now - refTime) / 86400000);
         if (ageDays <= 7) buckets.fresh += c.balance;
         else if (ageDays <= 30) buckets.mid += c.balance;
         else buckets.old += c.balance;
@@ -139,9 +154,13 @@ export const ReportsView = ({
   const handleExport = async (kind) => {
     try {
       triggerHaptic('light');
-      if (kind === 'accounts') await exportCustomersCsv(allAccounts, lang);
-      else await exportTransactionsCsv(transactions, allAccounts, lang);
-      showToast({ message: isHi ? 'CSV फाइल तैयार!' : 'CSV exported!', type: 'success' });
+      const res =
+        kind === 'accounts'
+          ? await exportCustomersCsv(allAccounts, lang)
+          : await exportTransactionsCsv(transactions, allAccounts, lang);
+      if (!res?.cancelled) {
+        showToast({ message: isHi ? 'CSV फाइल तैयार!' : 'CSV exported!', type: 'success' });
+      }
     } catch {
       showToast({ message: isHi ? 'एक्सपोर्ट नहीं हुआ।' : 'Export failed.', type: 'error' });
     }
@@ -176,7 +195,7 @@ export const ReportsView = ({
       {subTab === 'cashbook' ? (
         <CashbookView
           cashbook={cashbook}
-          transactions={transactions}
+          transactions={customerTxs}
           onAddCashbookEntry={onAddCashbookEntry}
           onDeleteCashbookEntry={onDeleteCashbookEntry}
         />
@@ -239,7 +258,7 @@ export const ReportsView = ({
             <div className="relative w-20 h-20 flex items-center justify-center shrink-0">
               <svg width="72" height="72" className="-rotate-90">
                 <circle cx="36" cy="36" r={radius} stroke="currentColor" strokeWidth="7" fill="none" className="text-slate-400/20" />
-                <motion.circle
+                <circle
                   cx="36"
                   cy="36"
                   r={radius}
@@ -248,9 +267,8 @@ export const ReportsView = ({
                   strokeLinecap="round"
                   fill="none"
                   strokeDasharray={circumference}
-                  initial={{ strokeDashoffset: circumference }}
-                  animate={{ strokeDashoffset: strokeOffset }}
-                  transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+                  strokeDashoffset={strokeOffset}
+                  style={{ transition: 'stroke-dashoffset 600ms cubic-bezier(0.22, 1, 0.36, 1)' }}
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
@@ -266,27 +284,21 @@ export const ReportsView = ({
               {isHi ? 'रोज़ का उधार vs जमा' : 'Daily Credit vs Collection'}
             </h3>
             <div className="flex items-end justify-between gap-2 h-28 px-1">
-              {chartDays.days.map((d) => {
+              {chartDays.days.map((d, idx) => {
                 const givenH = Math.max(d.given > 0 ? 10 : 3, (d.given / chartDays.maxVal) * 100);
                 const gotH = Math.max(d.got > 0 ? 10 : 3, (d.got / chartDays.maxVal) * 100);
                 return (
                   <div key={d.key} className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
                     <div className="flex items-end gap-1 h-20 w-full justify-center">
-                      <motion.div
-                        initial={{ scaleY: 0 }}
-                        animate={{ scaleY: 1 }}
-                        transition={{ duration: 0.55 }}
-                        style={{ height: `${givenH}%` }}
-                        className={`w-2.5 rounded-t-full origin-bottom ${
+                      <div
+                        style={{ height: `${givenH}%`, animationDelay: `${idx * 35}ms` }}
+                        className={`anim-grow-y w-2.5 rounded-t-full ${
                           d.given > 0 ? 'bg-gradient-to-t from-rose-500 to-pink-400' : 'bg-slate-400/20'
                         }`}
                       />
-                      <motion.div
-                        initial={{ scaleY: 0 }}
-                        animate={{ scaleY: 1 }}
-                        transition={{ duration: 0.55, delay: 0.05 }}
-                        style={{ height: `${gotH}%` }}
-                        className={`w-2.5 rounded-t-full origin-bottom ${
+                      <div
+                        style={{ height: `${gotH}%`, animationDelay: `${idx * 35 + 45}ms` }}
+                        className={`anim-grow-y w-2.5 rounded-t-full ${
                           d.got > 0 ? 'bg-gradient-to-t from-emerald-500 to-teal-300' : 'bg-slate-400/20'
                         }`}
                       />

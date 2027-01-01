@@ -1,10 +1,8 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { motion } from 'framer-motion';
 import { ShieldCheck, TrendingUp, TrendingDown, Wallet, Sparkles } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import { formatCurrency } from '../utils/whatsapp';
-import { springs } from '../utils/motion';
 import { triggerHaptic } from '../utils/haptics';
 
 /**
@@ -52,11 +50,8 @@ export const HeroMetricCard = ({
   const collectionRate = todayVolume > 0 ? Math.round((todayCollected / todayVolume) * 100) : 0;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={springs.pop}
-      className={`relative overflow-hidden rounded-[2rem] p-5 text-white glass-sheen border border-white/35 shadow-[0_20px_44px_-14px_rgba(37,99,235,0.48)] ${
+    <div
+      className={`anim-pop relative overflow-hidden rounded-[2rem] p-5 text-white glass-sheen border border-white/35 shadow-[0_20px_44px_-14px_rgba(37,99,235,0.48)] transition-colors duration-300 ${
         mode === 'payable' && totalPayables > 0
           ? 'bg-gradient-to-br from-violet-600 via-purple-600 to-indigo-700'
           : 'bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-700'
@@ -142,15 +137,13 @@ export const HeroMetricCard = ({
             <span>{collectionRate}%</span>
           </div>
           <div className="h-1.5 rounded-full bg-white/18 overflow-hidden">
-            <motion.div
-              initial={{ scaleX: 0 }}
-              animate={{ scaleX: collectionRate / 100 }}
-              transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-              className="h-full origin-left rounded-full bg-gradient-to-r from-emerald-300 to-teal-200"
+            <div
+              style={{ transform: `scaleX(${collectionRate / 100})` }}
+              className="anim-grow-x h-full rounded-full bg-gradient-to-r from-emerald-300 to-teal-200"
             />
           </div>
         </div>
       )}
-    </motion.div>
+    </div>
   );
 };

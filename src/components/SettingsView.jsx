@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import {
   Store,
   Camera,
@@ -44,14 +43,14 @@ import {
   parseAndValidateBackup,
   exportCustomersCsv,
   exportTransactionsCsv,
-  estimateStorageUsage
+  estimateStorageUsage,
+  readFileAsText
 } from '../utils/export';
 import { openKaranSupportChat, formatCurrency } from '../utils/whatsapp';
 import { buildMockTestData } from '../utils/mockData';
 import { triggerHaptic } from '../utils/haptics';
-import { springs } from '../utils/motion';
 
-export const SettingsView = () => {
+export const SettingsView = ({ onPinCreated }) => {
   const {
     shop,
     allAccounts,
@@ -95,18 +94,16 @@ export const SettingsView = () => {
   const [showPinSetup, setShowPinSetup] = useState(false);
   const fileInputRef = useRef(null);
 
-  useEffect(() => {
-    setShopName(shop.shopName || '');
-    setOwnerName(shop.ownerName || '');
-    setPhone(shop.phone || '');
-    setUpiId(shop.upiId || '');
-    setAddress(shop.address || '');
-    setLogo(shop.logo || null);
-    setShopType(shop.shopType || 'kirana');
-    setBillFooter(shop.billFooter || '');
-    setDefaultLimit(String(shop.defaultCreditLimit || 3000));
-    setReceiptStyle(shop.receiptStyle || 'glass');
-  }, [shop]);
+  useEffect(() => { setShopName(shop.shopName || ''); }, [shop.shopName]);
+  useEffect(() => { setOwnerName(shop.ownerName || ''); }, [shop.ownerName]);
+  useEffect(() => { setPhone(shop.phone || ''); }, [shop.phone]);
+  useEffect(() => { setUpiId(shop.upiId || ''); }, [shop.upiId]);
+  useEffect(() => { setAddress(shop.address || ''); }, [shop.address]);
+  useEffect(() => { setLogo(shop.logo || null); }, [shop.logo]);
+  useEffect(() => { setShopType(shop.shopType || 'kirana'); }, [shop.shopType]);
+  useEffect(() => { setBillFooter(shop.billFooter || ''); }, [shop.billFooter]);
+  useEffect(() => { setDefaultLimit(String(shop.defaultCreditLimit || 3000)); }, [shop.defaultCreditLimit]);
+  useEffect(() => { setReceiptStyle(shop.receiptStyle || 'glass'); }, [shop.receiptStyle]);
 
   const storage = estimateStorageUsage();
 
@@ -174,11 +171,13 @@ export const SettingsView = () => {
   const handleBackup = async () => {
     setIsBackingUp(true);
     try {
-      await backupData();
-      showToast({
-        message: isHi ? 'बैकअप तैयार हो गया!' : 'Backup saved!',
-        type: 'success'
-      });
+      const exportedAt = await backupData();
+      if (exportedAt) {
+        showToast({
+          message: isHi ? 'बैकअप तैयार हो गया!' : 'Backup saved!',
+          type: 'success'
+        });
+      }
     } catch (err) {
       showToast({
         message: (isHi ? 'बैकअप नहीं बन पाया: ' : 'Backup failed: ') + (err?.message || ''),
@@ -193,7 +192,7 @@ export const SettingsView = () => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const text = await file.text();
+      const text = await readFileAsText(file);
       const validated = parseAndValidateBackup(text);
       setPendingRestore(validated);
       triggerHaptic('medium');
@@ -240,12 +239,13 @@ export const SettingsView = () => {
   const handleExportCsv = async (kind) => {
     try {
       triggerHaptic('light');
-      if (kind === 'accounts') {
-        await exportCustomersCsv(allAccounts, lang);
-      } else {
-        await exportTransactionsCsv(transactions, allAccounts, lang);
+      const res =
+        kind === 'accounts'
+          ? await exportCustomersCsv(allAccounts, lang)
+          : await exportTransactionsCsv(transactions, allAccounts, lang);
+      if (!res?.cancelled) {
+        showToast({ message: isHi ? 'CSV फाइल तैयार है!' : 'CSV exported!', type: 'success' });
       }
-      showToast({ message: isHi ? 'CSV फाइल तैयार है!' : 'CSV exported!', type: 'success' });
     } catch {
       showToast({ message: isHi ? 'CSV नहीं बन पाई।' : 'Export failed.', type: 'error' });
     }
@@ -384,15 +384,13 @@ export const SettingsView = () => {
             </div>
           </div>
 
-          <motion.button
+          <button
             type="submit"
-            whileTap={{ scale: 0.96 }}
-            transition={springs.snappy}
-            className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-extrabold text-xs shadow-lg shadow-blue-500/25 flex items-center justify-center gap-1.5 glass-sheen"
+            className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-extrabold text-xs shadow-lg shadow-blue-500/25 flex items-center justify-center gap-1.5 glass-sheen press-btn"
           >
             <Check className="w-4 h-4 stroke-[2.6]" />
             <span>{t.save}</span>
-          </motion.button>
+          </button>
         </form>
       </section>
 
@@ -490,15 +488,14 @@ export const SettingsView = () => {
             placeholder={isHi ? 'नया टैग लिखें (जैसे: चाय)' : 'Add tag (e.g. Recharge)'}
             className="flex-1 px-3 py-2 rounded-2xl lg-input text-xs font-semibold"
           />
-          <motion.button
+          <button
             type="button"
-            whileTap={{ scale: 0.9 }}
             onClick={handleAddTag}
-            className="px-3.5 py-2 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs font-extrabold flex items-center gap-1 shadow-md"
+            className="px-3.5 py-2 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs font-extrabold flex items-center gap-1 shadow-md press-btn"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>{isHi ? 'जोड़ें' : 'Add'}</span>
-          </motion.button>
+          </button>
         </div>
 
         <div className="flex flex-wrap gap-1.5">
@@ -644,30 +641,28 @@ export const SettingsView = () => {
         </div>
 
         <div className="grid grid-cols-2 gap-2">
-          <motion.button
+          <button
             type="button"
-            whileTap={{ scale: 0.95 }}
             onClick={handleBackup}
             disabled={isBackingUp}
-            className="py-2.5 px-3 rounded-2xl bg-emerald-500/12 border border-emerald-500/25 text-emerald-600 font-extrabold text-xs flex items-center justify-center gap-1.5"
+            className="py-2.5 px-3 rounded-2xl bg-emerald-500/12 border border-emerald-500/25 text-emerald-600 font-extrabold text-xs flex items-center justify-center gap-1.5 press-btn disabled:opacity-50"
           >
             <Download className="w-4 h-4" />
             <span>{isHi ? 'बैकअप लें' : 'Backup JSON'}</span>
-          </motion.button>
+          </button>
 
-          <motion.button
+          <button
             type="button"
-            whileTap={{ scale: 0.95 }}
             onClick={() => fileInputRef.current?.click()}
-            className="py-2.5 px-3 rounded-2xl bg-blue-500/12 border border-blue-500/25 text-blue-600 font-extrabold text-xs flex items-center justify-center gap-1.5"
+            className="py-2.5 px-3 rounded-2xl bg-blue-500/12 border border-blue-500/25 text-blue-600 font-extrabold text-xs flex items-center justify-center gap-1.5 press-btn"
           >
             <Upload className="w-4 h-4" />
             <span>{isHi ? 'रिस्टोर करें' : 'Restore JSON'}</span>
-          </motion.button>
+          </button>
           <input
             ref={fileInputRef}
             type="file"
-            accept=".json,application/json"
+            accept=".json,application/json,text/plain,application/octet-stream"
             onChange={handleRestoreFilePick}
             className="hidden"
           />
@@ -746,14 +741,13 @@ export const SettingsView = () => {
 
       {/* 6. Support & About */}
       <section className="lg-surface rounded-[1.75rem] p-4 space-y-2.5">
-        <motion.button
+        <button
           type="button"
-          whileTap={{ scale: 0.96 }}
           onClick={() => {
             triggerHaptic('success');
             openKaranSupportChat();
           }}
-          className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-extrabold text-xs shadow-lg shadow-emerald-500/25 flex items-center justify-between glass-sheen"
+          className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-extrabold text-xs shadow-lg shadow-emerald-500/25 flex items-center justify-between glass-sheen press-btn"
         >
           <div className="flex items-center gap-2.5">
             <MessageCircle className="w-5 h-5 fill-current" />
@@ -765,7 +759,7 @@ export const SettingsView = () => {
           <span className="px-2.5 py-1 rounded-full bg-white/20 text-[10px] font-bold">
             {isHi ? 'चैट करें' : 'Chat'}
           </span>
-        </motion.button>
+        </button>
 
         <div className="pt-1 text-center">
           <span className="text-[10px] font-semibold text-ink-muted inline-flex items-center gap-1">
@@ -951,6 +945,7 @@ export const SettingsView = () => {
           onCancel={() => setShowPinSetup(false)}
           onSetPin={(pin) => {
             setupShop({ pinEnabled: true, pinCode: pin });
+            onPinCreated?.();
             setShowPinSetup(false);
             showToast({ message: isHi ? 'ऐप लॉक चालू हो गया!' : 'App lock enabled!', type: 'success' });
           }}

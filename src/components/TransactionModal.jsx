@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   X,
   Check,
@@ -35,6 +35,7 @@ const QUICK_AMOUNTS = [50, 100, 200, 500, 1000];
 const safeEvalExpression = (expr) => {
   try {
     const cleaned = String(expr || '')
+      .replace(/,/g, '')
       .replace(/×/g, '*')
       .replace(/÷/g, '/')
       .replace(/[^0-9+\-*/.]/g, '');
@@ -105,6 +106,18 @@ export const TransactionModal = ({
       : ['Groceries', 'Oil / Spices', 'Milk / Dairy', 'Rice / Dal', 'Cash Loan', 'Settled'];
   }, [shop?.customTags, isHi]);
 
+  const availableTagsRef = useRef(availableTags);
+  availableTagsRef.current = availableTags;
+
+  const getDefaultTagForType = (targetType) => {
+    const tags = availableTagsRef.current;
+    if (targetType === 'liya') {
+      const paymentTag = tags.find((tg) => /क्लियर|पेमेंट|जमा|clear|settl|paid|payment/i.test(tg));
+      return paymentTag || (isHi ? 'हिसाब क्लियर' : 'Payment');
+    }
+    return tags[0] || (isHi ? 'राशन' : 'Groceries');
+  };
+
   const [txType, setTxType] = useState(initialType);
   const [entryMode, setEntryMode] = useState('quick'); // 'quick' | 'items'
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
@@ -122,22 +135,28 @@ export const TransactionModal = ({
   // Itemized Bill state
   const [items, setItems] = useState([{ name: '', qty: '1', rate: '' }]);
 
-  // Initialize state cleanly whenever sheet opens
+  // Initialize state cleanly whenever sheet opens (doesn't reset on unrelated shop updates)
+  const editingTxId = editingTransaction?.id || null;
+  const editingTxRef = useRef(editingTransaction);
+  editingTxRef.current = editingTransaction;
+
   useEffect(() => {
     if (!isOpen) return;
-    if (editingTransaction) {
-      setTxType(editingTransaction.type || 'diya');
-      setSelectedCustomerId(editingTransaction.customerId || '');
-      setAmountExpr(String(editingTransaction.amount || ''));
-      setSelectedTag(editingTransaction.tag || availableTags[0]);
-      setPaymentMode(editingTransaction.paymentMode || (editingTransaction.type === 'liya' ? 'cash' : 'credit'));
-      setNote(editingTransaction.note || '');
-      setCustomDate(editingTransaction.date ? formatLocalYMD(new Date(editingTransaction.date)) : '');
+    const tx = editingTxRef.current;
+    setPickerFilter('all');
+    if (tx) {
+      setTxType(tx.type || 'diya');
+      setSelectedCustomerId(tx.customerId || '');
+      setAmountExpr(String(tx.amount || ''));
+      setSelectedTag(tx.tag || getDefaultTagForType(tx.type || 'diya'));
+      setPaymentMode(tx.paymentMode || (tx.type === 'liya' ? 'cash' : 'credit'));
+      setNote(tx.note || '');
+      setCustomDate(tx.date ? formatLocalYMD(new Date(tx.date)) : '');
       setNextPromiseDate('');
-      if (Array.isArray(editingTransaction.items) && editingTransaction.items.length > 0) {
+      if (Array.isArray(tx.items) && tx.items.length > 0) {
         setEntryMode('items');
         setItems(
-          editingTransaction.items.map((it) => ({
+          tx.items.map((it) => ({
             name: it.name || '',
             qty: String(it.qty ?? 1),
             rate: String(it.rate ?? '')
@@ -148,11 +167,12 @@ export const TransactionModal = ({
         setItems([{ name: '', qty: '1', rate: '' }]);
       }
     } else {
-      setTxType(initialType || 'diya');
+      const nextType = initialType || 'diya';
+      setTxType(nextType);
       setSelectedCustomerId(preSelectedCustomerId || '');
       setCustomerSearch('');
       setAmountExpr('');
-      setSelectedTag(availableTags[0] || '');
+      setSelectedTag(getDefaultTagForType(nextType));
       setPaymentMode('cash');
       setNote('');
       setCustomDate('');
@@ -161,7 +181,8 @@ export const TransactionModal = ({
       setShowCalc(false);
       setItems([{ name: '', qty: '1', rate: '' }]);
     }
-  }, [isOpen, initialType, preSelectedCustomerId, editingTransaction, availableTags]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, initialType, preSelectedCustomerId, editingTxId]);
 
   const filteredCustomers = useMemo(() => {
     const q = customerSearch.toLowerCase().trim();
@@ -242,12 +263,12 @@ export const TransactionModal = ({
     const cleanItems =
       entryMode === 'items'
         ? items
-            .filter((it) => it.name.trim() && (Number(it.rate) || 0) > 0)
+            .filter((it) => (Number(it.rate) || 0) > 0 && (Number(it.qty) || 0) > 0)
             .map((it) => ({
-              name: it.name.trim(),
+              name: it.name.trim() || (isHi ? 'सामान' : 'Item'),
               qty: Number(it.qty) || 1,
               rate: Number(it.rate) || 0,
-              total: (Number(it.qty) || 1) * (Number(it.rate) || 0)
+              total: Math.round((Number(it.qty) || 1) * (Number(it.rate) || 0) * 100) / 100
             }))
         : [];
 
@@ -257,15 +278,26 @@ export const TransactionModal = ({
         ? cleanItems.map((it) => `${it.name} (${it.qty}×₹${it.rate})`).join(', ')
         : '');
 
-    const resolvedDate = customDate
-      ? parseLocalDate(customDate)?.toISOString() || new Date().toISOString()
-      : editingTransaction?.date || new Date().toISOString();
+    const todayYmd = formatLocalYMD(new Date());
+    const existingYmd = editingTransaction?.date
+      ? formatLocalYMD(new Date(editingTransaction.date))
+      : '';
+    let resolvedDate;
+    if (!customDate) {
+      resolvedDate = editingTransaction?.date || new Date().toISOString();
+    } else if (isEdit && customDate === existingYmd) {
+      resolvedDate = editingTransaction.date;
+    } else if (!isEdit && customDate === todayYmd) {
+      resolvedDate = new Date().toISOString();
+    } else {
+      resolvedDate = parseLocalDate(customDate)?.toISOString() || new Date().toISOString();
+    }
 
     const payload = {
       customerId: selectedCustomerId,
       type: txType,
       amount: computedAmount,
-      tag: selectedTag || availableTags[0] || (isDiya ? 'राशन' : 'हिसाब क्लियर'),
+      tag: selectedTag || getDefaultTagForType(txType),
       note: autoNote,
       paymentMode: isDiya ? 'credit' : paymentMode,
       items: cleanItems,
@@ -290,9 +322,16 @@ export const TransactionModal = ({
     }
 
     if (alsoSendWhatsApp && selectedCustomer) {
-      const nextBalance = isEdit
-        ? selectedCustomer.balance
-        : selectedCustomer.balance + (isDiya ? computedAmount : -computedAmount);
+      const newSigned = isDiya ? computedAmount : -computedAmount;
+      const oldSigned = isEdit
+        ? editingTransaction.type === 'diya'
+          ? Number(editingTransaction.amount) || 0
+          : -(Number(editingTransaction.amount) || 0)
+        : 0;
+      const nextBalance =
+        isEdit && editingTransaction.customerId === selectedCustomer.id
+          ? selectedCustomer.balance - oldSigned + newSigned
+          : selectedCustomer.balance + newSigned;
       const updatedCustomer = { ...selectedCustomer, balance: nextBalance };
       const txList = savedTx ? [savedTx, ...transactions.filter((tx) => tx.id !== savedTx.id)] : transactions;
       sendDirectWhatsAppInvoice({
@@ -362,8 +401,12 @@ export const TransactionModal = ({
             size="sm"
             value={txType}
             onChange={(val) => {
+              const prevDefault = getDefaultTagForType(txType);
               setTxType(val);
               if (val === 'liya' && paymentMode === 'credit') setPaymentMode('cash');
+              if (!isEdit && selectedTag === prevDefault) {
+                setSelectedTag(getDefaultTagForType(val));
+              }
             }}
             options={[
               {
@@ -612,7 +655,7 @@ export const TransactionModal = ({
                     inputMode={showCalc ? 'none' : 'decimal'}
                     placeholder="0"
                     value={amountExpr}
-                    onChange={(e) => setAmountExpr(e.target.value)}
+                    onChange={(e) => setAmountExpr(e.target.value.replace(/[^0-9+\-×÷*/.,]/g, ''))}
                     className="w-full pl-9 pr-3 py-3 rounded-2xl lg-input text-2xl font-black text-ink tabular-nums"
                   />
                 </div>
@@ -731,6 +774,8 @@ export const TransactionModal = ({
                   />
                   <input
                     type="number"
+                    step="any"
+                    min="0"
                     inputMode="decimal"
                     placeholder={isHi ? 'Qty' : 'Qty'}
                     value={it.qty}
@@ -739,6 +784,8 @@ export const TransactionModal = ({
                   />
                   <input
                     type="number"
+                    step="any"
+                    min="0"
                     inputMode="decimal"
                     placeholder="₹"
                     value={it.rate}
@@ -815,7 +862,10 @@ export const TransactionModal = ({
           <div>
             <span className="text-[10px] font-bold text-ink-muted block mb-1.5">{t.itemTag}</span>
             <div className="flex flex-wrap gap-1.5">
-              {availableTags.map((tag) => {
+              {(selectedTag && !availableTags.includes(selectedTag)
+                ? [selectedTag, ...availableTags]
+                : availableTags
+              ).map((tag) => {
                 const active = selectedTag === tag;
                 return (
                   <button

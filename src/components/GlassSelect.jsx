@@ -1,14 +1,11 @@
 import React, { useState } from 'react';
-import { motion } from 'framer-motion';
 import { ChevronDown, Check, X } from 'lucide-react';
 import { GlassSheet } from './GlassSheet';
 import { triggerHaptic } from '../utils/haptics';
 import { useLanguage } from '../context/LanguageContext';
 
 /**
- * Custom iOS Liquid Glass Select Picker — replaces ugly native <select> dropdowns.
- * Opens a smooth draggable frosted bottom sheet with large touch targets,
- * icons, subtitles, and checkmarks.
+ * Custom iOS Liquid Glass Select Picker — smooth frosted bottom sheet.
  */
 export const GlassSelect = ({
   value,
@@ -29,14 +26,13 @@ export const GlassSelect = ({
 
   return (
     <>
-      <motion.button
+      <button
         type="button"
-        whileTap={{ scale: 0.96 }}
         onClick={() => {
           triggerHaptic('selection');
           setOpen(true);
         }}
-        className={`lg-pill rounded-2xl flex items-center justify-between gap-2 text-left transition-all ${
+        className={`lg-pill rounded-2xl flex items-center justify-between gap-2 text-left press-btn ${
           size === 'sm' ? 'px-2.5 py-1.5 text-[11px]' : 'px-3.5 py-2.5 text-xs'
         } ${triggerClassName}`}
       >
@@ -51,7 +47,7 @@ export const GlassSelect = ({
             open ? 'rotate-180' : ''
           }`}
         />
-      </motion.button>
+      </button>
 
       <GlassSheet isOpen={open} onClose={() => setOpen(false)} maxWidth="max-w-sm" zIndex={99992}>
         <div className="p-4 pt-2">
@@ -62,7 +58,7 @@ export const GlassSelect = ({
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="w-8 h-8 rounded-full lg-pill flex items-center justify-center text-ink-secondary active:scale-90 transition-transform"
+              className="w-8 h-8 rounded-full lg-pill flex items-center justify-center text-ink-secondary press-btn"
             >
               <X className="w-4 h-4" />
             </button>
@@ -73,16 +69,15 @@ export const GlassSelect = ({
               const isSelected = opt.value === value;
               const Icon = opt.icon;
               return (
-                <motion.button
+                <button
                   key={opt.value}
                   type="button"
-                  whileTap={{ scale: 0.98 }}
                   onClick={() => {
                     triggerHaptic('selection');
                     onChange(opt.value);
                     setOpen(false);
                   }}
-                  className={`w-full px-3.5 py-3 rounded-2xl flex items-center justify-between gap-3 text-left transition-all ${
+                  className={`w-full px-3.5 py-3 rounded-2xl flex items-center justify-between gap-3 text-left press-card ${
                     isSelected
                       ? 'bg-gradient-to-r from-blue-600/15 to-indigo-600/15 border border-blue-500/35'
                       : 'lg-input hover:border-blue-400/40'
@@ -121,7 +116,7 @@ export const GlassSelect = ({
                       <Check className="w-3.5 h-3.5 stroke-[3]" />
                     </div>
                   )}
-                </motion.button>
+                </button>
               );
             })}
           </div>

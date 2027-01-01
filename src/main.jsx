@@ -1,6 +1,5 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { MotionConfig } from 'framer-motion';
 import { App } from './App';
 import { ThemeProvider } from './context/ThemeContext';
 import { LanguageProvider } from './context/LanguageContext';
@@ -66,17 +65,15 @@ class ErrorBoundary extends React.Component {
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ErrorBoundary>
-      <MotionConfig reducedMotion="user">
-        <ThemeProvider>
-          <LanguageProvider>
-            <ToastProvider>
-              <KhataProvider>
-                <App />
-              </KhataProvider>
-            </ToastProvider>
-          </LanguageProvider>
-        </ThemeProvider>
-      </MotionConfig>
+      <ThemeProvider>
+        <LanguageProvider>
+          <ToastProvider>
+            <KhataProvider>
+              <App />
+            </KhataProvider>
+          </ToastProvider>
+        </LanguageProvider>
+      </ThemeProvider>
     </ErrorBoundary>
   </React.StrictMode>
 );

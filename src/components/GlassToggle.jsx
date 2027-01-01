@@ -1,10 +1,8 @@
 import React from 'react';
-import { motion } from 'framer-motion';
-import { springs } from '../utils/motion';
 import { triggerHaptic } from '../utils/haptics';
 
 /**
- * Custom iOS Liquid Glass spring toggle switch (replaces raw checkboxes).
+ * Custom iOS Liquid Glass spring toggle switch (pure GPU transform).
  */
 export const GlassToggle = ({ checked, onChange, label, description, icon: Icon }) => {
   const handleToggle = () => {
@@ -18,7 +16,7 @@ export const GlassToggle = ({ checked, onChange, label, description, icon: Icon 
       role="switch"
       aria-checked={checked}
       onClick={handleToggle}
-      className="w-full py-2.5 px-3 rounded-2xl lg-input flex items-center justify-between gap-3 text-left active:scale-[0.99] transition-transform"
+      className="w-full py-2.5 px-3 rounded-2xl lg-input flex items-center justify-between gap-3 text-left press-card"
     >
       <div className="flex items-center gap-2.5 min-w-0">
         {Icon && (
@@ -41,10 +39,9 @@ export const GlassToggle = ({ checked, onChange, label, description, icon: Icon 
             : 'bg-slate-400/30 border-white/40'
         }`}
       >
-        <motion.div
-          animate={{ x: checked ? 20 : 0 }}
-          transition={springs.snappy}
-          className="w-6 h-6 rounded-full bg-white shadow-md"
+        <div
+          className="lg-toggle-knob w-6 h-6 rounded-full bg-white shadow-md"
+          style={{ transform: `translate3d(${checked ? 20 : 0}px, 0, 0)` }}
         />
       </div>
     </button>

@@ -1,5 +1,4 @@
-import React, { useState } from 'react';
-import { motion } from 'framer-motion';
+import React, { useEffect, useRef } from 'react';
 import {
   Phone,
   MessageCircle,
@@ -19,6 +18,9 @@ import { triggerHaptic } from '../utils/haptics';
 
 /**
  * Swipeable Liquid Glass Customer / Supplier Card:
+ * - Pure GPU translate3d() inside requestAnimationFrame (zero Framer Motion lag,
+ *   zero React re-renders while swiping, crisp direction lock so vertical scroll
+ *   never stutters on Android WebView).
  * - Swipe RIGHT -> quick "Got Paid" (Emerald)
  * - Swipe LEFT  -> quick "Gave Credit" (Coral-Rose)
  */
@@ -31,10 +33,29 @@ export const CustomerCard = React.memo(({
   onToggleFavorite,
   onMarkReminded
 }) => {
-  const { t, lang, formatRelativeDate } = useLanguage();
+  const { t, lang, formatDate, formatRelativeDate } = useLanguage();
   const { hideBalances } = useTheme();
   const isHi = lang === 'hi';
-  const [dragDir, setDragDir] = useState(null);
+
+  const cardRef = useRef(null);
+  const rightHintRef = useRef(null);
+  const leftHintRef = useRef(null);
+  const rafRef = useRef(null);
+  const wasDraggedRef = useRef(false);
+  const dragRef = useRef({
+    active: false,
+    pointerId: null,
+    startX: 0,
+    startY: 0,
+    locked: null, // 'x' | 'y' | null
+    dx: 0
+  });
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
 
   const isSupplier = customer.accountType === 'supplier';
   const isSettled = customer.balance <= 0;
@@ -51,55 +72,141 @@ export const CustomerCard = React.memo(({
 
   const blurClass = hideBalances ? 'balance-hidden' : 'balance-visible';
 
+  const applySwipeFrame = () => {
+    rafRef.current = null;
+    const dx = dragRef.current.dx;
+    if (cardRef.current) {
+      cardRef.current.style.transform = `translate3d(${dx.toFixed(1)}px, 0, 0)`;
+    }
+    if (rightHintRef.current) {
+      rightHintRef.current.style.opacity = dx > 18 ? String(Math.min(1, (dx - 18) / 60)) : '0';
+    }
+    if (leftHintRef.current) {
+      leftHintRef.current.style.opacity = dx < -18 ? String(Math.min(1, (-dx - 18) / 60)) : '0';
+    }
+  };
+
+  const resetCard = () => {
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    if (cardRef.current) {
+      cardRef.current.style.transition = 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)';
+      cardRef.current.style.transform = 'translate3d(0, 0, 0)';
+    }
+    if (rightHintRef.current) rightHintRef.current.style.opacity = '0';
+    if (leftHintRef.current) leftHintRef.current.style.opacity = '0';
+  };
+
+  const handlePointerDown = (e) => {
+    if (e.target.closest('button')) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    dragRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      locked: null,
+      dx: 0
+    };
+    wasDraggedRef.current = false;
+  };
+
+  const handlePointerMove = (e) => {
+    const d = dragRef.current;
+    if (!d.active || e.pointerId !== d.pointerId) return;
+
+    const rawDx = e.clientX - d.startX;
+    const rawDy = e.clientY - d.startY;
+
+    if (!d.locked) {
+      if (Math.abs(rawDy) > 10 && Math.abs(rawDy) > Math.abs(rawDx)) {
+        d.locked = 'y';
+        d.active = false;
+        return;
+      }
+      if (Math.abs(rawDx) > 10 && Math.abs(rawDx) >= Math.abs(rawDy)) {
+        d.locked = 'x';
+        wasDraggedRef.current = true;
+        if (cardRef.current) cardRef.current.style.transition = 'none';
+      } else {
+        return;
+      }
+    }
+
+    if (d.locked === 'x') {
+      // Soft damped resistance past 105px
+      const sign = rawDx >= 0 ? 1 : -1;
+      const abs = Math.abs(rawDx);
+      d.dx = sign * (abs <= 105 ? abs : 105 + (abs - 105) * 0.25);
+      if (!rafRef.current) rafRef.current = requestAnimationFrame(applySwipeFrame);
+    }
+  };
+
+  const handlePointerEnd = (e, cancelled = false) => {
+    const d = dragRef.current;
+    if (!d.active || e.pointerId !== d.pointerId) return;
+    const finalDx = d.dx;
+    const wasXSwipe = d.locked === 'x';
+    d.active = false;
+    d.locked = null;
+    d.dx = 0;
+
+    if (wasXSwipe) {
+      resetCard();
+      if (!cancelled) {
+        if (finalDx > 88) {
+          triggerHaptic('success');
+          onQuickEntry?.('liya', customer.id);
+        } else if (finalDx < -88) {
+          triggerHaptic('medium');
+          onQuickEntry?.('diya', customer.id);
+        }
+      }
+      setTimeout(() => {
+        wasDraggedRef.current = false;
+      }, 90);
+    }
+  };
+
   return (
     <div className="list-item-contain mb-3 relative rounded-3xl overflow-hidden">
       {/* Swipe Reveal Background Layer */}
       <div className="absolute inset-0 flex items-center justify-between px-5 pointer-events-none">
         <div
-          className={`flex items-center gap-1.5 text-emerald-600 font-extrabold text-xs transition-opacity ${
-            dragDir === 'right' ? 'opacity-100' : 'opacity-0'
-          }`}
+          ref={rightHintRef}
+          style={{ opacity: 0 }}
+          className="flex items-center gap-1.5 text-emerald-600 font-extrabold text-xs transition-opacity duration-100"
         >
           <ArrowDownLeft className="w-5 h-5" />
           <span>{t.receivePayment}</span>
         </div>
         <div
-          className={`flex items-center gap-1.5 text-rose-600 font-extrabold text-xs transition-opacity ${
-            dragDir === 'left' ? 'opacity-100' : 'opacity-0'
-          }`}
+          ref={leftHintRef}
+          style={{ opacity: 0 }}
+          className="flex items-center gap-1.5 text-rose-600 font-extrabold text-xs transition-opacity duration-100"
         >
           <span>{t.giveCredit}</span>
           <ArrowUpRight className="w-5 h-5" />
         </div>
       </div>
 
-      {/* Main Draggable Glass Card */}
-      <motion.div
-        drag="x"
-        dragConstraints={{ left: 0, right: 0 }}
-        dragElastic={{ left: 0.32, right: 0.32 }}
-        onDrag={(_, info) => {
-          const next = info.offset.x > 30 ? 'right' : info.offset.x < -30 ? 'left' : null;
-          setDragDir((prev) => (prev === next ? prev : next));
-        }}
-        onDragEnd={(_, info) => {
-          setDragDir(null);
-          if (info.offset.x > 95) {
-            triggerHaptic('success');
-            onQuickEntry?.('liya', customer.id);
-          } else if (info.offset.x < -95) {
-            triggerHaptic('medium');
-            onQuickEntry?.('diya', customer.id);
-          }
-        }}
-        style={{ touchAction: 'pan-y' }}
-        whileTap={{ scale: 0.988 }}
-        className={`lg-surface rounded-3xl p-4 relative ${
+      {/* Main Swipeable Glass Card */}
+      <div
+        ref={cardRef}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={(e) => handlePointerEnd(e, false)}
+        onPointerCancel={(e) => handlePointerEnd(e, true)}
+        style={{ touchAction: 'pan-y', willChange: 'transform' }}
+        className={`lg-surface rounded-3xl p-4 relative press-card ${
           isOverLimit ? 'border-rose-500/35' : isOverdue ? 'border-amber-500/35' : ''
         }`}
       >
         <div
           onClick={() => {
+            if (wasDraggedRef.current) return;
             triggerHaptic('light');
             onSelectCustomer(customer);
           }}
@@ -174,7 +281,7 @@ export const CustomerCard = React.memo(({
                 {!isOverdue && customer.promiseDate && !isSettled && (
                   <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md lg-pill text-ink-muted text-[9px] font-bold tabular-nums">
                     <Calendar className="w-2.5 h-2.5" />
-                    {customer.promiseDate}
+                    {formatDate(customer.promiseDate)}
                   </span>
                 )}
                 {customer.lastRemindedAt && !isSettled && (
@@ -194,7 +301,7 @@ export const CustomerCard = React.memo(({
                 e.stopPropagation();
                 onToggleFavorite?.(customer.id);
               }}
-              className="p-0.5 -mr-0.5 -mt-0.5 mb-1 active:scale-90 transition-transform"
+              className="p-0.5 -mr-0.5 -mt-0.5 mb-1 press-btn"
               aria-label="Star"
             >
               <Star
@@ -251,7 +358,7 @@ export const CustomerCard = React.memo(({
               sendWhatsAppReminder({ customer, shop, mode: 'polite', lang });
             }}
             disabled={isSettled}
-            className="flex items-center justify-center gap-1 py-2 rounded-xl bg-emerald-500/12 text-emerald-600 text-[10px] font-extrabold border border-emerald-500/20 active:scale-95 transition-transform disabled:opacity-35"
+            className="flex items-center justify-center gap-1 py-2 rounded-xl bg-emerald-500/12 text-emerald-600 text-[10px] font-extrabold border border-emerald-500/20 press-btn disabled:opacity-35"
           >
             <MessageCircle className="w-3.5 h-3.5" />
             <span>WA</span>
@@ -265,7 +372,7 @@ export const CustomerCard = React.memo(({
               dialPhone(customer.phone);
             }}
             disabled={!customer.phone}
-            className="flex items-center justify-center gap-1 py-2 rounded-xl bg-sky-500/12 text-sky-600 text-[10px] font-extrabold border border-sky-500/20 active:scale-95 transition-transform disabled:opacity-35"
+            className="flex items-center justify-center gap-1 py-2 rounded-xl bg-sky-500/12 text-sky-600 text-[10px] font-extrabold border border-sky-500/20 press-btn disabled:opacity-35"
           >
             <Phone className="w-3.5 h-3.5" />
             <span>{t.callNow}</span>
@@ -278,7 +385,7 @@ export const CustomerCard = React.memo(({
               triggerHaptic('selection');
               onOpenReceipt(customer);
             }}
-            className="flex items-center justify-center gap-1 py-2 rounded-xl bg-indigo-500/12 text-indigo-600 text-[10px] font-extrabold border border-indigo-500/20 active:scale-95 transition-transform"
+            className="flex items-center justify-center gap-1 py-2 rounded-xl bg-indigo-500/12 text-indigo-600 text-[10px] font-extrabold border border-indigo-500/20 press-btn"
           >
             <FileText className="w-3.5 h-3.5" />
             <span>{isHi ? 'बिल' : 'Bill'}</span>
@@ -291,13 +398,13 @@ export const CustomerCard = React.memo(({
               triggerHaptic('medium');
               onQuickEntry?.('liya', customer.id);
             }}
-            className="flex items-center justify-center gap-1 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-[10px] font-extrabold shadow-sm active:scale-95 transition-transform"
+            className="flex items-center justify-center gap-1 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-[10px] font-extrabold shadow-sm press-btn"
           >
             <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
             <span>{isHi ? 'एंट्री' : 'Entry'}</span>
           </button>
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 });

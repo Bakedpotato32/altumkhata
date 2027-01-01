@@ -1,5 +1,4 @@
 import React, { useState, useMemo } from 'react';
-import { motion } from 'framer-motion';
 import {
   Search,
   X,
@@ -88,9 +87,9 @@ export const CustomersView = ({
         return a.promiseDate.localeCompare(b.promiseDate);
       }
       if (sortBy === 'recent') {
-        const dateA = a.lastTxDate ? new Date(a.lastTxDate) : new Date(a.createdAt);
-        const dateB = b.lastTxDate ? new Date(b.lastTxDate) : new Date(b.createdAt);
-        return dateB - dateA;
+        const timeA = new Date(a.lastTxDate || a.createdAt).getTime() || 0;
+        const timeB = new Date(b.lastTxDate || b.createdAt).getTime() || 0;
+        return timeB - timeA;
       }
       return 0;
     });
@@ -116,30 +115,29 @@ export const CustomersView = ({
 
         <div className="flex items-center gap-1.5">
           {accountTab === 'customer' && customers.some((c) => c.balance > 0) && (
-            <motion.button
+            <button
               type="button"
-              whileTap={{ scale: 0.9 }}
               onClick={() => {
                 triggerHaptic('selection');
                 onOpenReminders?.();
               }}
-              className="w-9 h-9 rounded-2xl lg-pill text-amber-500 flex items-center justify-center"
+              className="w-9 h-9 rounded-2xl lg-pill text-amber-500 flex items-center justify-center press-btn"
               aria-label={t.reminderLabel}
             >
               <BellRing className="w-4.5 h-4.5" />
-            </motion.button>
+            </button>
           )}
-          <motion.button
-            whileTap={{ scale: 0.94 }}
+          <button
+            type="button"
             onClick={() => {
               triggerHaptic('medium');
               onOpenAddCustomer?.(accountTab);
             }}
-            className="px-3.5 py-2 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-extrabold text-xs shadow-md shadow-indigo-500/25 flex items-center gap-1.5 glass-sheen"
+            className="px-3.5 py-2 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-extrabold text-xs shadow-md shadow-indigo-500/25 flex items-center gap-1.5 glass-sheen whitespace-nowrap shrink-0 press-btn"
           >
             <UserPlus className="w-4 h-4" />
             <span>{accountTab === 'supplier' ? (isHi ? 'सप्लायर जोड़ें' : 'Add Supplier') : t.addNewCustomer}</span>
-          </motion.button>
+          </button>
         </div>
       </div>
 

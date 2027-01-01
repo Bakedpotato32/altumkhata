@@ -78,13 +78,17 @@ export const AddCustomerModal = ({
     e.preventDefault();
     if (!name.trim()) return;
 
-    const cleanPhone = phone.replace(/[^\d]/g, '').slice(-10);
+    let cleanPhone = phone.replace(/[^\d]/g, '');
+    if (cleanPhone.length === 12 && cleanPhone.startsWith('91')) cleanPhone = cleanPhone.slice(2);
+    if (cleanPhone.length === 11 && cleanPhone.startsWith('0')) cleanPhone = cleanPhone.slice(1);
+    cleanPhone = cleanPhone.slice(0, 10);
+    const parsedLimit = creditLimit === '' ? defaultCreditLimit : Number(creditLimit);
     const payload = {
       name: name.trim(),
       nickname: nickname.trim(),
       phone: cleanPhone,
       village: village.trim() || (isHi ? 'गाँव' : 'Local'),
-      creditLimit: Number(creditLimit) || defaultCreditLimit,
+      creditLimit: Number.isFinite(parsedLimit) && parsedLimit >= 0 ? parsedLimit : defaultCreditLimit,
       openingBalance: Number(openingBalance) || 0,
       accountType,
       promiseDate,
@@ -246,7 +250,8 @@ export const AddCustomerModal = ({
                 </label>
                 <input
                   type="number"
-                  inputMode="numeric"
+                  step="any"
+                  inputMode="decimal"
                   placeholder="0"
                   value={openingBalance}
                   onChange={(e) => setOpeningBalance(e.target.value)}
@@ -279,6 +284,8 @@ export const AddCustomerModal = ({
               <label className="block text-[11px] font-bold text-ink-muted mb-1">{t.creditLimit}</label>
               <input
                 type="number"
+                min="0"
+                step="any"
                 inputMode="numeric"
                 value={creditLimit}
                 onChange={(e) => setCreditLimit(e.target.value)}

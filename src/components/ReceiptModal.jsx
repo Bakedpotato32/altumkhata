@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { X, MessageCircle, FileText, Image as ImageIcon, Copy, QrCode } from 'lucide-react';
 import QRCode from 'qrcode';
 import { GlassSheet } from './GlassSheet';
@@ -7,9 +8,26 @@ import { GlassToggle } from './GlassToggle';
 import { useToast } from './GlassToast';
 import { RECEIPT_STYLES } from './ReceiptStylePreview';
 import { formatCurrency, getUpiUri, sendDirectWhatsAppInvoice, buildItemizedWhatsAppBill } from '../utils/whatsapp';
-import { exportReceiptImageAttachment, exportReceiptPdf } from '../utils/receiptGenerator';
+import { exportReceiptImageAttachment, exportReceiptPdf, isUserCancelError } from '../utils/receiptGenerator';
 import { triggerHaptic } from '../utils/haptics';
 import { useLanguage } from '../context/LanguageContext';
+
+const copyTextSafely = async (text) => {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.left = '-9999px';
+  document.body.appendChild(textarea);
+  textarea.select();
+  const ok = document.execCommand('copy');
+  document.body.removeChild(textarea);
+  if (!ok) throw new Error('Copy unsupported');
+};
 
 /**
  * Permanent AltumKhata watermark — always included on every receipt style.
@@ -31,7 +49,12 @@ export const ReceiptModal = ({ isOpen, onClose, customer, shop, transactions = [
   const [errorMessage, setErrorMessage] = useState(null);
 
   useEffect(() => {
-    if (isOpen) setStyleId(shop?.receiptStyle || 'glass');
+    if (isOpen) {
+      setStyleId(shop?.receiptStyle || 'glass');
+      setIsExporting(false);
+    } else {
+      setShowBigQr(false);
+    }
   }, [isOpen, shop?.receiptStyle]);
 
   const hasUpi = Boolean(shop?.upiId && shop.upiId.trim());
@@ -75,7 +98,7 @@ export const ReceiptModal = ({ isOpen, onClose, customer, shop, transactions = [
 
   const handleCopy = async (text, label) => {
     try {
-      await navigator.clipboard.writeText(text);
+      await copyTextSafely(text);
       triggerHaptic('success');
       showToast({ message: label, type: 'success' });
     } catch {
@@ -101,7 +124,9 @@ export const ReceiptModal = ({ isOpen, onClose, customer, shop, transactions = [
         lang
       });
     } catch (err) {
-      setErrorMessage((isHi ? 'फोटो पर्ची शेयर में समस्या: ' : 'Image share failed: ') + (err?.message || ''));
+      if (!isUserCancelError(err)) {
+        setErrorMessage((isHi ? 'फोटो पर्ची शेयर में समस्या: ' : 'Image share failed: ') + (err?.message || ''));
+      }
     } finally {
       setIsExporting(false);
     }
@@ -119,7 +144,9 @@ export const ReceiptModal = ({ isOpen, onClose, customer, shop, transactions = [
         lang
       });
     } catch (err) {
-      setErrorMessage((isHi ? 'PDF बनाने में समस्या: ' : 'PDF failed: ') + (err?.message || ''));
+      if (!isUserCancelError(err)) {
+        setErrorMessage((isHi ? 'PDF बनाने में समस्या: ' : 'PDF failed: ') + (err?.message || ''));
+      }
     } finally {
       setIsExporting(false);
     }
@@ -442,121 +469,139 @@ export const ReceiptModal = ({ isOpen, onClose, customer, shop, transactions = [
               </div>
             </div>
 
-            {/* Offscreen 800px High-Res Export Canvas (Permanent Watermark Always Included) */}
-            <div style={{ position: 'fixed', left: '-9999px', top: 0, width: '800px', pointerEvents: 'none', zIndex: -999 }}>
-              <div
-                id="virtual-receipt-canvas"
-                style={{
-                  width: '800px',
-                  backgroundColor: exportTheme.pageBg,
-                  fontFamily: exportTheme.font,
-                  color: '#0f172a',
-                  overflow: 'hidden'
-                }}
-              >
-                <div
-                  style={{
-                    background: exportTheme.headerBg,
-                    color: exportTheme.headerText,
-                    padding: '32px 40px',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    borderBottom: exportTheme.dashed ? '2px dashed #94a3b8' : `3px solid ${exportTheme.border}`
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
-                    {shop?.logo && (
-                      <img src={shop.logo} alt="" style={{ width: '68px', height: '68px', borderRadius: '16px', objectFit: 'cover' }} />
-                    )}
-                    <div>
-                      <h1 style={{ fontSize: '28px', fontWeight: '900', margin: 0 }}>{shop?.shopName || 'AltumKhata Store'}</h1>
-                      <p style={{ margin: '4px 0 0', fontSize: '14px', color: exportTheme.headerSub }}>
-                        {shop?.ownerName || ''} {shop?.phone ? `| ${shop.phone}` : ''}
-                      </p>
-                      {shop?.address && (
-                        <p style={{ margin: '2px 0 0', fontSize: '12px', color: exportTheme.headerSub }}>{shop.address}</p>
-                      )}
-                    </div>
-                  </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontSize: '12px', fontWeight: '800', opacity: 0.85 }}>{isHi ? 'कुल बाकी' : 'TOTAL DUE'}</div>
-                    <div style={{ fontSize: '34px', fontWeight: '900', marginTop: '2px' }}>{formatCurrency(customer.balance)}</div>
-                  </div>
-                </div>
-
-                <div style={{ padding: '28px 40px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px', fontSize: '14px' }}>
-                    <div>
-                      <strong>{customer.name}</strong> {customer.nickname ? `(${customer.nickname})` : ''}
-                      <div style={{ color: '#64748b', fontSize: '13px', marginTop: '2px' }}>
-                        {customer.village} {customer.phone ? `• ${customer.phone}` : ''}
-                      </div>
-                    </div>
-                    <div style={{ textAlign: 'right', color: '#64748b', fontSize: '13px' }}>
-                      {new Date().toLocaleDateString(isHi ? 'hi-IN' : 'en-IN')}
-                    </div>
-                  </div>
-
-                  <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '24px' }}>
-                    <thead>
-                      <tr style={{ backgroundColor: '#e2e8f066', borderBottom: '2px solid #cbd5e1' }}>
-                        <th style={{ padding: '10px', textAlign: 'left', fontSize: '13px' }}>{t.date}</th>
-                        <th style={{ padding: '10px', textAlign: 'left', fontSize: '13px' }}>{t.itemTag}</th>
-                        <th style={{ padding: '10px', textAlign: 'right', fontSize: '13px' }}>{t.amount}</th>
-                        {showRunningBal && (
-                          <th style={{ padding: '10px', textAlign: 'right', fontSize: '13px' }}>{isHi ? 'बैलेंस' : 'Balance'}</th>
-                        )}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {customerTxs.map((tx) => (
-                        <tr key={tx.id} style={{ borderBottom: exportTheme.dashed ? '1px dashed #cbd5e1' : '1px solid #e2e8f0' }}>
-                          <td style={{ padding: '10px', fontSize: '13px' }}>{formatDate(tx.date)}</td>
-                          <td style={{ padding: '10px', fontSize: '13px' }}>
-                            <strong>{tx.tag}</strong>
-                            {tx.note ? <div style={{ fontSize: '11px', color: '#64748b' }}>{tx.note}</div> : null}
-                          </td>
-                          <td style={{ padding: '10px', textAlign: 'right', fontSize: '14px', fontWeight: '800', color: tx.type === 'diya' ? '#dc2626' : '#059669' }}>
-                            {tx.type === 'diya' ? '-' : '+'} {formatCurrency(tx.amount)}
-                          </td>
-                          {showRunningBal && (
-                            <td style={{ padding: '10px', textAlign: 'right', fontSize: '13px', color: '#334155', fontWeight: '700' }}>
-                              {formatCurrency(tx.runningBalance)}
-                            </td>
-                          )}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '2px dashed #cbd5e1', paddingTop: '18px' }}>
-                    <div>
-                      <div style={{ fontSize: '14px', fontWeight: '700', color: '#334155' }}>{footerNote}</div>
-                      {hasUpi && (
-                        <div style={{ fontSize: '12px', fontWeight: '700', color: exportTheme.accent, marginTop: '6px' }}>
-                          UPI: {shop.upiId}
-                        </div>
-                      )}
-                      <div style={{ fontSize: '11px', fontWeight: '800', color: '#475569', marginTop: '10px' }}>
-                        {PERMANENT_WATERMARK}
-                      </div>
-                    </div>
-                    {hasUpi && showQr && qrCodeDataUrl && (
-                      <div style={{ textAlign: 'center', padding: '10px', backgroundColor: '#ffffff', borderRadius: '18px', border: '1px solid #cbd5e1' }}>
-                        <img src={qrCodeDataUrl} alt="QR" style={{ width: '196px', height: '196px', borderRadius: '10px', display: 'block' }} />
-                        <div style={{ fontSize: '11px', fontWeight: '800', color: '#1e293b', marginTop: '6px' }}>
-                          {isHi ? 'स्कैन करके पे करें' : 'SCAN TO PAY'}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
+            {/* Offscreen 800px High-Res Export Canvas — portaled to body outside transformed/clipped GlassSheet */}
           </div>
         )}
       </GlassSheet>
+
+      {isOpen && customer && createPortal(
+        <div
+          aria-hidden="true"
+          style={{ position: 'fixed', left: '-10000px', top: 0, width: '800px', pointerEvents: 'none', zIndex: -999 }}
+        >
+          <div
+            id="virtual-receipt-canvas"
+            style={{
+              width: '800px',
+              backgroundColor: exportTheme.pageBg,
+              fontFamily: exportTheme.font,
+              color: '#0f172a',
+              overflow: 'hidden'
+            }}
+          >
+            <div
+              style={{
+                background: exportTheme.headerBg,
+                color: exportTheme.headerText,
+                padding: '32px 40px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                borderBottom: exportTheme.dashed ? '2px dashed #94a3b8' : `3px solid ${exportTheme.border}`
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
+                {shop?.logo && (
+                  <img src={shop.logo} alt="" style={{ width: '68px', height: '68px', borderRadius: '16px', objectFit: 'cover' }} />
+                )}
+                <div>
+                  <h1 style={{ fontSize: '28px', fontWeight: '900', margin: 0 }}>{shop?.shopName || 'AltumKhata Store'}</h1>
+                  <p style={{ margin: '4px 0 0', fontSize: '14px', color: exportTheme.headerSub }}>
+                    {shop?.ownerName || ''} {shop?.phone ? `| ${shop.phone}` : ''}
+                  </p>
+                  {shop?.address && (
+                    <p style={{ margin: '2px 0 0', fontSize: '12px', color: exportTheme.headerSub }}>{shop.address}</p>
+                  )}
+                </div>
+              </div>
+              <div style={{ textAlign: 'right' }}>
+                <div style={{ fontSize: '12px', fontWeight: '800', opacity: 0.85 }}>{isHi ? 'कुल बाकी' : 'TOTAL DUE'}</div>
+                <div style={{ fontSize: '34px', fontWeight: '900', marginTop: '2px' }}>{formatCurrency(customer.balance)}</div>
+              </div>
+            </div>
+
+            <div style={{ padding: '28px 40px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px', fontSize: '14px' }}>
+                <div>
+                  <strong>{customer.name}</strong> {customer.nickname ? `(${customer.nickname})` : ''}
+                  <div style={{ color: '#64748b', fontSize: '13px', marginTop: '2px' }}>
+                    {customer.village} {customer.phone ? `• ${customer.phone}` : ''}
+                  </div>
+                </div>
+                <div style={{ textAlign: 'right', color: '#64748b', fontSize: '13px' }}>
+                  {new Date().toLocaleDateString(isHi ? 'hi-IN' : 'en-IN')}
+                </div>
+              </div>
+
+              <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '24px' }}>
+                <thead>
+                  <tr style={{ backgroundColor: '#e2e8f066', borderBottom: '2px solid #cbd5e1' }}>
+                    <th style={{ padding: '10px', textAlign: 'left', fontSize: '13px' }}>{t.date}</th>
+                    <th style={{ padding: '10px', textAlign: 'left', fontSize: '13px' }}>{t.itemTag}</th>
+                    <th style={{ padding: '10px', textAlign: 'right', fontSize: '13px' }}>{t.amount}</th>
+                    {showRunningBal && (
+                      <th style={{ padding: '10px', textAlign: 'right', fontSize: '13px' }}>{isHi ? 'बैलेंस' : 'Balance'}</th>
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {customerTxs.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={showRunningBal ? 4 : 3}
+                        style={{ padding: '18px 10px', textAlign: 'center', fontSize: '13px', color: '#64748b' }}
+                      >
+                        {t.noTransactions}
+                      </td>
+                    </tr>
+                  ) : (
+                    customerTxs.map((tx) => (
+                      <tr key={tx.id} style={{ borderBottom: exportTheme.dashed ? '1px dashed #cbd5e1' : '1px solid #e2e8f0' }}>
+                        <td style={{ padding: '10px', fontSize: '13px' }}>{formatDate(tx.date)}</td>
+                        <td style={{ padding: '10px', fontSize: '13px' }}>
+                          <strong>{tx.tag}</strong>
+                          {tx.note ? <div style={{ fontSize: '11px', color: '#64748b' }}>{tx.note}</div> : null}
+                        </td>
+                        <td style={{ padding: '10px', textAlign: 'right', fontSize: '14px', fontWeight: '800', color: tx.type === 'diya' ? '#dc2626' : '#059669' }}>
+                          {tx.type === 'diya' ? '-' : '+'} {formatCurrency(tx.amount)}
+                        </td>
+                        {showRunningBal && (
+                          <td style={{ padding: '10px', textAlign: 'right', fontSize: '13px', color: '#334155', fontWeight: '700' }}>
+                            {formatCurrency(tx.runningBalance)}
+                          </td>
+                        )}
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '2px dashed #cbd5e1', paddingTop: '18px' }}>
+                <div>
+                  <div style={{ fontSize: '14px', fontWeight: '700', color: '#334155' }}>{footerNote}</div>
+                  {hasUpi && (
+                    <div style={{ fontSize: '12px', fontWeight: '700', color: exportTheme.accent, marginTop: '6px' }}>
+                      UPI: {shop.upiId}
+                    </div>
+                  )}
+                  <div style={{ fontSize: '11px', fontWeight: '800', color: '#475569', marginTop: '10px' }}>
+                    {PERMANENT_WATERMARK}
+                  </div>
+                </div>
+                {hasUpi && showQr && qrCodeDataUrl && (
+                  <div style={{ textAlign: 'center', padding: '10px', backgroundColor: '#ffffff', borderRadius: '18px', border: '1px solid #cbd5e1' }}>
+                    <img src={qrCodeDataUrl} alt="QR" style={{ width: '196px', height: '196px', borderRadius: '10px', display: 'block' }} />
+                    <div style={{ fontSize: '11px', fontWeight: '800', color: '#1e293b', marginTop: '6px' }}>
+                      {isHi ? 'स्कैन करके पे करें' : 'SCAN TO PAY'}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
 
       {/* Full-Screen Scannable QR Sheet */}
       <GlassSheet

@@ -6,18 +6,43 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#eef3ff" />
+    <meta name="theme-color" content="#edf2ff" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" href="/icon.svg" />
     <title>AltumKhata - डिजिटल बहीखाता</title>
+    <script>
+      try {
+        var savedTheme = localStorage.getItem('altum_theme') || 'light';
+        var resolved =
+          savedTheme === 'system'
+            ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+            : savedTheme;
+        document.documentElement.setAttribute('data-theme', resolved);
+        document.documentElement.style.colorScheme = resolved;
+        if (localStorage.getItem('altum_reduce_blur') === 'true') {
+          document.documentElement.setAttribute('data-reduce-blur', 'true');
+        }
+        var lang = localStorage.getItem('altum_lang');
+        if (lang) document.documentElement.lang = lang;
+      } catch (e) {}
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
+      crossorigin="anonymous"
     />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
     <style>
       /* Prevents Android WebView white launch flash without breaking vertical scroll */
       html {
@@ -26,15 +51,20 @@
         width: 100%;
         min-height: 100%;
         background: #2563eb;
+        overflow-x: hidden;
         overflow-x: clip;
         -webkit-tap-highlight-color: transparent;
         font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, sans-serif;
+      }
+      html[data-theme="dark"] {
+        background: #050912;
       }
       body {
         margin: 0;
         padding: 0;
         width: 100%;
         min-height: 100%;
+        overflow-x: hidden;
         overflow-x: clip;
         touch-action: pan-y;
         -webkit-overflow-scrolling: touch;

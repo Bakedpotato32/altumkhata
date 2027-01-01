@@ -2,10 +2,30 @@ import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 
+const isShareCancelled = (err) => {
+  const msg = String(err?.message || err || '').toLowerCase();
+  return msg.includes('cancel') || msg.includes('abort') || msg.includes('dismiss');
+};
+
+/**
+ * Older Android WebView–safe file reader (falls back to FileReader when Blob.text() is missing).
+ */
+export const readFileAsText = (file) => {
+  if (file && typeof file.text === 'function') {
+    return file.text();
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(reader.error || new Error('Could not read file'));
+    reader.readAsText(file);
+  });
+};
+
 /**
  * Native-friendly file export helper:
  * - On Android (Capacitor): writes to Cache and opens the native Share Sheet.
- * - On Web: triggers a clean file download.
+ * - On Web: triggers a clean file download with delayed object URL cleanup.
  */
 const shareOrDownloadTextFile = async ({ filename, content, mimeType, title }) => {
   if (Capacitor.isNativePlatform()) {
@@ -16,12 +36,19 @@ const shareOrDownloadTextFile = async ({ filename, content, mimeType, title }) =
       encoding: Encoding.UTF8
     });
 
-    await Share.share({
-      title: title || filename,
-      files: [result.uri],
-      dialogTitle: title || filename
-    });
-    return { method: 'native', uri: result.uri };
+    try {
+      await Share.share({
+        title: title || filename,
+        files: [result.uri],
+        dialogTitle: title || filename
+      });
+      return { method: 'native', uri: result.uri, cancelled: false };
+    } catch (err) {
+      if (isShareCancelled(err)) {
+        return { method: 'native', uri: result.uri, cancelled: true };
+      }
+      throw err;
+    }
   }
 
   const blob = new Blob([content], { type: mimeType });
@@ -32,8 +59,8 @@ const shareOrDownloadTextFile = async ({ filename, content, mimeType, title }) =
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-  return { method: 'web' };
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  return { method: 'web', cancelled: false };
 };
 
 export const exportJsonBackup = async ({ shop, customers, transactions, cashbook = [] }) => {
@@ -49,14 +76,14 @@ export const exportJsonBackup = async ({ shop, customers, transactions, cashbook
   const dateStamp = new Date().toISOString().slice(0, 10);
   const filename = `AltumKhata_Backup_${dateStamp}.json`;
 
-  await shareOrDownloadTextFile({
+  const result = await shareOrDownloadTextFile({
     filename,
     content: JSON.stringify(payload, null, 2),
     mimeType: 'application/json',
     title: 'AltumKhata Backup'
   });
 
-  return payload.exportedAt;
+  return result.cancelled ? null : payload.exportedAt;
 };
 
 export const parseAndValidateBackup = (rawText) => {
@@ -89,7 +116,7 @@ export const parseAndValidateBackup = (rawText) => {
 
 const csvEscape = (value) => {
   const str = String(value ?? '');
-  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+  if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;
@@ -117,9 +144,9 @@ export const exportCustomersCsv = async (accounts, lang = 'hi') => {
   const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
   const dateStamp = new Date().toISOString().slice(0, 10);
 
-  await shareOrDownloadTextFile({
+  return shareOrDownloadTextFile({
     filename: `AltumKhata_Accounts_${dateStamp}.csv`,
-    content: '\uFEFF' + csv, // BOM for crisp Hindi rendering in Excel/Sheets
+    content: '\uFEFF' + csv,
     mimeType: 'text/csv;charset=utf-8;',
     title: 'AltumKhata Accounts CSV'
   });
@@ -136,21 +163,31 @@ export const exportTransactionsCsv = async (transactions, accounts, lang = 'hi')
       ? ['तारीख', 'ग्राहक', 'टाइप', 'रकम (₹)', 'कैटेगरी', 'पेमेंट मोड', 'नोट']
       : ['Date', 'Account', 'Type', 'Amount (INR)', 'Tag', 'Payment Mode', 'Note'];
 
-  const sorted = [...transactions].sort((a, b) => new Date(b.date) - new Date(a.date));
-  const rows = sorted.map((tx) => [
-    csvEscape(new Date(tx.date).toLocaleDateString('en-IN')),
-    csvEscape(nameMap[tx.customerId] || 'Unknown'),
-    csvEscape(tx.type === 'diya' ? (lang === 'hi' ? 'उधार दिया' : 'Credit Given') : (lang === 'hi' ? 'पैसे मिले' : 'Payment Received')),
-    Number(tx.amount || 0),
-    csvEscape(tx.tag || ''),
-    csvEscape(tx.paymentMode || ''),
-    csvEscape(tx.note || '')
-  ]);
+  const sorted = [...transactions].sort(
+    (a, b) => (new Date(b.date).getTime() || 0) - (new Date(a.date).getTime() || 0)
+  );
+  const rows = sorted.map((tx) => {
+    const d = new Date(tx.date);
+    const dateLabel = Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-IN');
+    return [
+      csvEscape(dateLabel),
+      csvEscape(nameMap[tx.customerId] || 'Unknown'),
+      csvEscape(
+        tx.type === 'diya'
+          ? lang === 'hi' ? 'उधार दिया' : 'Credit Given'
+          : lang === 'hi' ? 'पैसे मिले' : 'Payment Received'
+      ),
+      Number(tx.amount || 0),
+      csvEscape(tx.tag || ''),
+      csvEscape(tx.paymentMode || ''),
+      csvEscape(tx.note || '')
+    ];
+  });
 
   const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
   const dateStamp = new Date().toISOString().slice(0, 10);
 
-  await shareOrDownloadTextFile({
+  return shareOrDownloadTextFile({
     filename: `AltumKhata_Ledger_${dateStamp}.csv`,
     content: '\uFEFF' + csv,
     mimeType: 'text/csv;charset=utf-8;',
@@ -161,14 +198,14 @@ export const exportTransactionsCsv = async (transactions, accounts, lang = 'hi')
 export const estimateStorageUsage = () => {
   try {
     let bytes = 0;
-    for (let i = 0; i < localStorage.length; i++) {
+    for (let i = 0; i < localStorage.length; i += 1) {
       const key = localStorage.key(i);
       if (key && key.startsWith('altum_')) {
         const val = localStorage.getItem(key) || '';
-        bytes += (key.length + val.length) * 2; // UTF-16 bytes approx
+        bytes += (key.length + val.length) * 2;
       }
     }
-    const maxBytes = 5 * 1024 * 1024; // ~5MB typical WebView limit
+    const maxBytes = 5 * 1024 * 1024;
     const kb = Math.round(bytes / 1024);
     const percent = Math.min(100, Math.round((bytes / maxBytes) * 1000) / 10);
     return { bytes, kb, maxKb: Math.round(maxBytes / 1024), percent };

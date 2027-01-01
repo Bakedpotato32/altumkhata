@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
+import React, { useState, useEffect, useRef } from 'react';
 import { Lock, Delete, X } from 'lucide-react';
 import { triggerHaptic } from '../utils/haptics';
+import { useBackHandler } from '../utils/backHandler';
 import { useLanguage } from '../context/LanguageContext';
 
 export const PinLockScreen = ({
@@ -20,23 +20,44 @@ export const PinLockScreen = ({
   const [error, setError] = useState('');
   const [shake, setShake] = useState(false);
 
+  const shakeTimerRef = useRef(null);
+  const isShakingRef = useRef(false);
+  const submittedRef = useRef(false);
+  const onUnlockRef = useRef(onUnlock);
+  const onSetPinRef = useRef(onSetPin);
+  onUnlockRef.current = onUnlock;
+  onSetPinRef.current = onSetPin;
+
+  useBackHandler(Boolean(onCancel), onCancel);
+
+  useEffect(() => {
+    return () => {
+      if (shakeTimerRef.current) clearTimeout(shakeTimerRef.current);
+    };
+  }, []);
+
   const triggerError = (msg) => {
+    if (shakeTimerRef.current) clearTimeout(shakeTimerRef.current);
+    isShakingRef.current = true;
     triggerHaptic('error');
     setError(msg);
     setShake(true);
-    setTimeout(() => {
+    shakeTimerRef.current = setTimeout(() => {
       setShake(false);
       setPin('');
+      isShakingRef.current = false;
+      submittedRef.current = false;
     }, 420);
   };
 
   useEffect(() => {
-    if (pin.length < 4) return;
+    if (pin.length < 4 || isShakingRef.current || submittedRef.current) return;
 
     if (mode === 'unlock') {
       if (pin === expectedPin) {
+        submittedRef.current = true;
         triggerHaptic('success');
-        onUnlock?.();
+        onUnlockRef.current?.();
       } else {
         triggerError(isHi ? 'गलत पिन! फिर से ट्राई करें।' : 'Wrong PIN, try again.');
       }
@@ -50,17 +71,18 @@ export const PinLockScreen = ({
       setConfirmStep(true);
       setError('');
     } else if (pin === firstPin) {
+      submittedRef.current = true;
       triggerHaptic('success');
-      onSetPin?.(pin);
+      onSetPinRef.current?.(pin);
     } else {
       setConfirmStep(false);
       setFirstPin('');
       triggerError(isHi ? 'दोनों पिन मैच नहीं हुए।' : 'PINs did not match.');
     }
-  }, [pin, mode, expectedPin, confirmStep, firstPin, onUnlock, onSetPin, isHi]);
+  }, [pin, mode, expectedPin, confirmStep, firstPin, isHi]);
 
   const pressDigit = (d) => {
-    if (pin.length >= 4) return;
+    if (pin.length >= 4 || isShakingRef.current || submittedRef.current) return;
     triggerHaptic('selection');
     setError('');
     setPin((prev) => prev + d);
@@ -87,16 +109,17 @@ export const PinLockScreen = ({
   ];
 
   return (
-    <div className="fixed inset-0 z-[100001] flex flex-col items-center justify-center p-6">
+    <div className="fixed inset-0 z-[100001] flex flex-col items-center justify-center p-6 pt-safe pb-safe">
       <div className="liquid-mesh-bg" />
-      <div className="absolute inset-0 bg-slate-950/30 backdrop-blur-xl pointer-events-none" />
+      <div className="absolute inset-0 bg-slate-950/20 dark:bg-slate-950/55 pointer-events-none" />
 
       <div className="relative w-full max-w-xs flex flex-col items-center text-center">
         {onCancel && (
           <button
             type="button"
             onClick={onCancel}
-            className="absolute -top-6 right-0 w-9 h-9 rounded-full lg-pill flex items-center justify-center text-ink-secondary"
+            aria-label={isHi ? 'बंद करें' : 'Close'}
+            className="absolute -top-6 right-0 w-9 h-9 rounded-full lg-pill flex items-center justify-center text-ink-secondary active:scale-90 transition-transform"
           >
             <X className="w-4 h-4" />
           </button>
@@ -110,10 +133,8 @@ export const PinLockScreen = ({
         <p className="text-xs text-ink-muted mt-1">{subtitle}</p>
 
         {/* PIN Dots */}
-        <motion.div
-          animate={shake ? { x: [0, -10, 10, -8, 8, 0] } : { x: 0 }}
-          transition={{ duration: 0.35 }}
-          className="flex items-center gap-4 my-6"
+        <div
+          className={`flex items-center gap-4 my-6 ${shake ? 'anim-shake' : ''}`}
         >
           {[0, 1, 2, 3].map((idx) => (
             <div
@@ -125,7 +146,7 @@ export const PinLockScreen = ({
               }`}
             />
           ))}
-        </motion.div>
+        </div>
 
         <div className="h-5 mb-2">
           {error && <p className="text-xs font-bold text-rose-500">{error}</p>}
@@ -136,39 +157,38 @@ export const PinLockScreen = ({
           {rows.map((row, ri) => (
             <div key={ri} className="grid grid-cols-3 gap-3">
               {row.map((digit) => (
-                <motion.button
+                <button
                   key={digit}
                   type="button"
-                  whileTap={{ scale: 0.88 }}
                   onClick={() => pressDigit(digit)}
-                  className="h-16 rounded-full lg-elevated text-xl font-black text-ink tabular-nums flex items-center justify-center"
+                  className="h-16 rounded-full lg-elevated text-xl font-black text-ink tabular-nums flex items-center justify-center active:scale-90 transition-transform duration-100"
                 >
                   {digit}
-                </motion.button>
+                </button>
               ))}
             </div>
           ))}
           <div className="grid grid-cols-3 gap-3">
             <div />
-            <motion.button
+            <button
               type="button"
-              whileTap={{ scale: 0.88 }}
               onClick={() => pressDigit('0')}
-              className="h-16 rounded-full lg-elevated text-xl font-black text-ink tabular-nums flex items-center justify-center"
+              className="h-16 rounded-full lg-elevated text-xl font-black text-ink tabular-nums flex items-center justify-center active:scale-90 transition-transform duration-100"
             >
               0
-            </motion.button>
-            <motion.button
+            </button>
+            <button
               type="button"
-              whileTap={{ scale: 0.88 }}
               onClick={() => {
+                if (isShakingRef.current || submittedRef.current) return;
                 triggerHaptic('selection');
                 setPin((prev) => prev.slice(0, -1));
               }}
-              className="h-16 rounded-full lg-pill text-ink-secondary flex items-center justify-center"
+              aria-label="Backspace"
+              className="h-16 rounded-full lg-pill text-ink-secondary flex items-center justify-center active:scale-90 transition-transform duration-100"
             >
               <Delete className="w-5 h-5" />
-            </motion.button>
+            </button>
           </div>
         </div>
       </div>

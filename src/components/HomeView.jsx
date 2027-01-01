@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
 import {
   AlertTriangle,
   Clock,
@@ -25,6 +24,7 @@ import { useTheme } from '../context/ThemeContext';
 export const HomeView = ({
   shop,
   customers,
+  accountsForLookup,
   transactions,
   totalReceivables,
   totalPayables = 0,
@@ -44,11 +44,11 @@ export const HomeView = ({
 
   const custMap = useMemo(() => {
     const map = {};
-    customers.forEach((c) => {
+    (accountsForLookup || customers).forEach((c) => {
       map[c.id] = c;
     });
     return map;
-  }, [customers]);
+  }, [accountsForLookup, customers]);
 
   // Overdue / Over-limit follow-ups
   const attentionList = useMemo(() => {
@@ -91,7 +91,9 @@ export const HomeView = ({
     });
 
     transactions.forEach((tx) => {
-      const key = new Date(tx.date).toDateString();
+      const txDate = new Date(tx.date);
+      if (Number.isNaN(txDate.getTime())) return;
+      const key = txDate.toDateString();
       const idx = idxMap[key];
       if (idx === undefined) return;
       if (tx.type === 'diya') days[idx].given += Number(tx.amount) || 0;
@@ -107,7 +109,7 @@ export const HomeView = ({
   const filteredFeed = useMemo(() => {
     return [...transactions]
       .filter((tx) => feedFilter === 'all' || tx.type === feedFilter)
-      .sort((a, b) => new Date(b.date) - new Date(a.date))
+      .sort((a, b) => (new Date(b.date).getTime() || 0) - (new Date(a.date).getTime() || 0))
       .slice(0, 8);
   }, [transactions, feedFilter]);
 
@@ -139,14 +141,13 @@ export const HomeView = ({
 
       {/* Smart Reminders Hub Banner (only when someone owes money) */}
       {dueCount > 0 && (
-        <motion.button
+        <button
           type="button"
-          whileTap={{ scale: 0.98 }}
           onClick={() => {
             triggerHaptic('selection');
             onOpenReminders?.();
           }}
-          className="w-full lg-surface rounded-2xl p-3.5 flex items-center justify-between gap-3 text-left"
+          className="anim-rise anim-delay-2 w-full lg-surface rounded-2xl p-3.5 flex items-center justify-between gap-3 text-left press-card"
         >
           <div className="flex items-center gap-3 min-w-0">
             <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
@@ -172,12 +173,12 @@ export const HomeView = ({
             </div>
           </div>
           <ChevronRight className="w-4 h-4 text-ink-muted shrink-0" />
-        </motion.button>
+        </button>
       )}
 
       {/* Compact 7-Day Cashflow Visual */}
       {transactions.length > 0 && (
-        <div className="lg-surface rounded-[1.75rem] p-4">
+        <div className="anim-rise anim-delay-2 lg-surface rounded-[1.75rem] p-4">
           <div className="flex items-center justify-between mb-3">
             <h4 className="text-xs font-black text-ink">
               {isHi ? 'पिछले 7 दिन' : 'Last 7 Days'}
@@ -190,29 +191,23 @@ export const HomeView = ({
           </div>
 
           <div className="flex items-end justify-between gap-2 h-20 px-1">
-            {sparkData.days.map((day) => {
+            {sparkData.days.map((day, idx) => {
               const gotPct = Math.max(day.got > 0 ? 10 : 3, (day.got / sparkData.maxVal) * 100);
               const givenPct = Math.max(day.given > 0 ? 10 : 3, (day.given / sparkData.maxVal) * 100);
               return (
                 <div key={day.key} className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
                   <div className="flex items-end gap-1 h-14 w-full justify-center">
-                    <motion.div
-                      initial={{ scaleY: 0 }}
-                      animate={{ scaleY: 1 }}
-                      transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-                      style={{ height: `${givenPct}%` }}
-                      className={`w-2.5 rounded-t-full origin-bottom ${
+                    <div
+                      style={{ height: `${givenPct}%`, animationDelay: `${idx * 35}ms` }}
+                      className={`anim-grow-y w-2.5 rounded-t-full ${
                         day.given > 0
                           ? 'bg-gradient-to-t from-rose-500 to-pink-400'
                           : 'bg-slate-400/20'
                       }`}
                     />
-                    <motion.div
-                      initial={{ scaleY: 0 }}
-                      animate={{ scaleY: 1 }}
-                      transition={{ duration: 0.55, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
-                      style={{ height: `${gotPct}%` }}
-                      className={`w-2.5 rounded-t-full origin-bottom ${
+                    <div
+                      style={{ height: `${gotPct}%`, animationDelay: `${idx * 35 + 45}ms` }}
+                      className={`anim-grow-y w-2.5 rounded-t-full ${
                         day.got > 0
                           ? 'bg-gradient-to-t from-emerald-500 to-teal-300'
                           : 'bg-slate-400/20'
@@ -229,7 +224,7 @@ export const HomeView = ({
 
       {/* Urgent Follow-Ups */}
       {attentionList.length > 0 && (
-        <div className="space-y-2">
+        <div className="anim-rise anim-delay-3 space-y-2">
           <div className="flex items-center justify-between px-1">
             <span className="text-xs font-extrabold text-rose-600 flex items-center gap-1.5">
               <AlertTriangle className="w-3.5 h-3.5" />
@@ -239,14 +234,13 @@ export const HomeView = ({
 
           <div className="space-y-2">
             {attentionList.slice(0, 3).map((c) => (
-              <motion.div
+              <div
                 key={c.id}
-                whileTap={{ scale: 0.985 }}
                 onClick={() => {
                   triggerHaptic('light');
                   onSelectCustomer(c);
                 }}
-                className="lg-surface rounded-2xl p-3 flex items-center justify-between gap-2 border-l-4 border-l-rose-500 cursor-pointer"
+                className="lg-surface rounded-2xl p-3 flex items-center justify-between gap-2 border-l-4 border-l-rose-500 cursor-pointer press-card"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
@@ -286,13 +280,13 @@ export const HomeView = ({
                       onMarkReminded?.(c.id);
                       sendWhatsAppReminder({ customer: c, shop, mode: 'polite', lang });
                     }}
-                    className="px-2.5 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-600 font-extrabold text-[10px] border border-emerald-500/25 flex items-center gap-1 active:scale-95 transition-transform"
+                    className="px-2.5 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-600 font-extrabold text-[10px] border border-emerald-500/25 flex items-center gap-1 press-btn"
                   >
                     <MessageCircle className="w-3 h-3" />
                     <span>{t.reminderLabel}</span>
                   </button>
                 </div>
-              </motion.div>
+              </div>
             ))}
           </div>
         </div>
@@ -341,11 +335,10 @@ export const HomeView = ({
               const isDiya = tx.type === 'diya';
               const modeChip = !isDiya ? paymentModeLabel(tx.paymentMode) : null;
               return (
-                <motion.div
+                <div
                   key={tx.id}
-                  whileTap={{ scale: 0.985 }}
                   onClick={() => cust && onSelectCustomer(cust)}
-                  className="lg-surface rounded-2xl p-3 flex items-center justify-between gap-2 cursor-pointer"
+                  className="lg-surface rounded-2xl p-3 flex items-center justify-between gap-2 cursor-pointer press-card"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div
@@ -386,7 +379,7 @@ export const HomeView = ({
                       {formatRelativeDate(tx.date)}
                     </span>
                   </div>
-                </motion.div>
+                </div>
               );
             })}
           </div>

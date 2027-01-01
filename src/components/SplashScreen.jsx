@@ -1,29 +1,29 @@
 import React from 'react';
-import { motion } from 'framer-motion';
 import { Sparkles, FastForward } from 'lucide-react';
 import { triggerHaptic } from '../utils/haptics';
 import { useLanguage } from '../context/LanguageContext';
 
-export const SplashScreen = ({ onSkip }) => {
+export const SplashScreen = ({ exiting = false, onSkip }) => {
   const { t } = useLanguage();
 
   return (
-    <motion.div
-      initial={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-      className="fixed inset-0 z-[999999] flex flex-col items-center justify-between pt-safe pb-safe px-6 text-white select-none overflow-hidden"
+    <div
+      className={`fixed inset-0 z-[999999] flex flex-col items-center justify-between pt-safe pb-safe px-6 text-white select-none overflow-hidden ${
+        exiting ? 'lg-splash-exit' : ''
+      }`}
       style={{
-        background: 'linear-gradient(145deg, #1d4ed8 0%, #4338ca 52%, #6d28d9 100%)'
+        background: 'linear-gradient(145deg, #1d4ed8 0%, #4338ca 52%, #6d28d9 100%)',
+        pointerEvents: exiting ? 'none' : 'auto'
       }}
     >
-      {/* Lightweight ambient radial sheen (zero GPU blur cost) */}
+      {/* Subtle drifting aurora glow */}
       <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background:
-            'radial-gradient(60% 45% at 90% 8%, rgba(56, 189, 248, 0.28) 0%, transparent 70%), radial-gradient(55% 45% at 10% 92%, rgba(244, 114, 182, 0.2) 0%, transparent 70%)'
-        }}
+        className="absolute -top-24 -right-24 w-80 h-80 rounded-full animate-blob-1 pointer-events-none"
+        style={{ background: 'radial-gradient(circle, rgba(56, 189, 248, 0.34) 0%, transparent 70%)' }}
+      />
+      <div
+        className="absolute -bottom-24 -left-24 w-80 h-80 rounded-full animate-blob-2 pointer-events-none"
+        style={{ background: 'radial-gradient(circle, rgba(244, 114, 182, 0.24) 0%, transparent 70%)' }}
       />
 
       {/* Top row */}
@@ -37,9 +37,9 @@ export const SplashScreen = ({ onSkip }) => {
           type="button"
           onClick={() => {
             triggerHaptic('light');
-            onSkip();
+            onSkip?.();
           }}
-          className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/18 active:scale-92 transition-transform border border-white/25 text-xs font-extrabold text-white"
+          className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/18 press-btn border border-white/25 text-xs font-extrabold text-white"
         >
           <span>{t.skip}</span>
           <FastForward className="w-3.5 h-3.5 fill-current" />
@@ -48,24 +48,16 @@ export const SplashScreen = ({ onSkip }) => {
 
       {/* Center Emblem */}
       <div className="flex flex-col items-center text-center my-auto z-10">
-        <motion.div
-          initial={{ scale: 0.9, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-          className="relative mb-5"
-        >
+        <div className="anim-splash-emblem relative mb-5">
+          <div className="absolute -inset-3 rounded-[34px] bg-sky-300/20 blur-xl pointer-events-none" />
           <img
             src="/icon.svg"
             alt="AltumKhata"
-            className="w-24 h-24 rounded-[28px] object-cover shadow-2xl border border-white/50"
+            className="relative w-24 h-24 rounded-[28px] object-cover shadow-2xl border border-white/50"
           />
-        </motion.div>
+        </div>
 
-        <motion.div
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.06, duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
-        >
+        <div className="anim-splash-text">
           <h1 className="text-3xl font-black tracking-tight text-white flex items-center justify-center gap-1.5">
             ALTUM<span className="text-sky-300">KHATA</span>
             <span className="px-2 py-0.5 rounded-lg bg-white/20 text-white text-[10px] font-extrabold tracking-wider uppercase border border-white/20">
@@ -75,16 +67,11 @@ export const SplashScreen = ({ onSkip }) => {
           <p className="text-xs font-semibold text-indigo-100/95 mt-1.5 tracking-wide">
             {t.splashTagline}
           </p>
-        </motion.div>
+        </div>
 
-        {/* Fast GPU scaleX progress bar */}
+        {/* Smooth GPU scaleX progress bar */}
         <div className="w-36 h-1 bg-white/20 rounded-full mt-6 overflow-hidden">
-          <motion.div
-            initial={{ scaleX: 0 }}
-            animate={{ scaleX: 1 }}
-            transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1] }}
-            className="h-full bg-gradient-to-r from-sky-200 via-white to-cyan-200 rounded-full origin-left"
-          />
+          <div className="anim-splash-bar h-full bg-gradient-to-r from-sky-200 via-white to-cyan-200 rounded-full" />
         </div>
       </div>
 
@@ -94,6 +81,6 @@ export const SplashScreen = ({ onSkip }) => {
           {t.madeWithLove}
         </span>
       </div>
-    </motion.div>
+    </div>
   );
 };

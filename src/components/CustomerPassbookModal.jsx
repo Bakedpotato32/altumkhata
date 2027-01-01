@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   X,
   CheckCircle2,
@@ -51,6 +51,11 @@ export const CustomerPassbookModal = ({
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [waMode, setWaMode] = useState('polite');
+
+  useEffect(() => {
+    setFilter('all');
+    setSearch('');
+  }, [customer?.id]);
 
   const blurClass = hideBalances ? 'balance-hidden' : 'balance-visible';
 
@@ -208,7 +213,7 @@ export const CustomerPassbookModal = ({
                       type="button"
                       onClick={() => {
                         confetti({ particleCount: 65, spread: 70, origin: { y: 0.65 } });
-                        onSettleAll?.(customer.id);
+                        onSettleAll?.(customer.id, 'cash', lang);
                       }}
                       className="px-3 py-1.5 rounded-full bg-white/22 hover:bg-white/30 backdrop-blur-md text-white font-extrabold text-[11px] flex items-center gap-1 border border-white/30 active:scale-95 transition-transform"
                     >
@@ -254,7 +259,7 @@ export const CustomerPassbookModal = ({
               {customer.promiseDate && (
                 <div className="mt-2 inline-flex items-center gap-1 text-[10px] font-bold text-white/90">
                   <Calendar className="w-3 h-3" />
-                  <span>{t.promiseDate}: {customer.promiseDate}</span>
+                  <span>{t.promiseDate}: {formatDate(customer.promiseDate)}</span>
                 </div>
               )}
             </div>
@@ -476,6 +481,7 @@ export const CustomerPassbookModal = ({
             label: t.callNow,
             description: customer?.phone || t.noPhone,
             icon: Phone,
+            disabled: !customer?.phone,
             onClick: () => customer?.phone && dialPhone(customer.phone)
           },
           {

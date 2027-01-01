@@ -1,12 +1,10 @@
 import React from 'react';
-import { motion } from 'framer-motion';
 import { X } from 'lucide-react';
 import { GlassSheet } from './GlassSheet';
 import { triggerHaptic } from '../utils/haptics';
 
 /**
- * Custom iOS Liquid Glass Action Menu sheet for contextual choices
- * (Edit, Call, WhatsApp, Share, Delete, etc.).
+ * Custom iOS Liquid Glass Action Menu sheet for contextual choices.
  */
 export const GlassActionMenu = ({
   isOpen,
@@ -27,7 +25,7 @@ export const GlassActionMenu = ({
             <button
               type="button"
               onClick={onClose}
-              className="w-8 h-8 rounded-full lg-pill flex items-center justify-center text-ink-secondary shrink-0 active:scale-90 transition-transform"
+              className="w-8 h-8 rounded-full lg-pill flex items-center justify-center text-ink-secondary shrink-0 press-btn"
             >
               <X className="w-4 h-4" />
             </button>
@@ -40,16 +38,17 @@ export const GlassActionMenu = ({
             const isDanger = action.variant === 'danger';
             const isSuccess = action.variant === 'success';
             return (
-              <motion.button
+              <button
                 key={action.id || idx}
                 type="button"
-                whileTap={{ scale: 0.98 }}
+                disabled={Boolean(action.disabled)}
                 onClick={() => {
+                  if (action.disabled) return;
                   triggerHaptic(isDanger ? 'heavy' : 'selection');
                   onClose();
                   action.onClick?.();
                 }}
-                className={`w-full px-3.5 py-3 rounded-2xl flex items-center gap-3 text-left transition-all border ${
+                className={`w-full px-3.5 py-3 rounded-2xl flex items-center gap-3 text-left press-card border disabled:opacity-45 ${
                   isDanger
                     ? 'bg-rose-500/10 border-rose-500/20 text-rose-600'
                     : isSuccess
@@ -76,7 +75,7 @@ export const GlassActionMenu = ({
                     <div className="text-[11px] opacity-75 truncate mt-0.5">{action.description}</div>
                   )}
                 </div>
-              </motion.button>
+              </button>
             );
           })}
         </div>

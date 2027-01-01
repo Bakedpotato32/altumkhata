@@ -1,5 +1,4 @@
 import React, { useState, useMemo } from 'react';
-import { motion } from 'framer-motion';
 import {
   ChevronLeft,
   ChevronRight,
@@ -14,7 +13,7 @@ import {
 } from 'lucide-react';
 import { GlassSheet } from './GlassSheet';
 import { GlassSegmentedControl } from './GlassSegmentedControl';
-import { useLanguage, formatLocalYMD } from '../context/LanguageContext';
+import { useLanguage, formatLocalYMD, parseLocalDate } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import { formatCurrency } from '../utils/whatsapp';
 import { triggerHaptic } from '../utils/haptics';
@@ -58,14 +57,21 @@ export const CashbookView = ({
 
   const dayEntries = useMemo(() => {
     return cashbook
-      .filter((e) => formatLocalYMD(new Date(e.date)) === selectedYmd)
-      .sort((a, b) => new Date(b.date) - new Date(a.date));
+      .filter((e) => {
+        const d = parseLocalDate(e.date);
+        return d && formatLocalYMD(d) === selectedYmd;
+      })
+      .sort((a, b) => (parseLocalDate(b.date)?.getTime() || 0) - (parseLocalDate(a.date)?.getTime() || 0));
   }, [cashbook, selectedYmd]);
 
   // Also include customer payments received on this date (for true drawer total!)
   const khataCollections = useMemo(() => {
     return transactions
-      .filter((tx) => tx.type === 'liya' && formatLocalYMD(new Date(tx.date)) === selectedYmd)
+      .filter((tx) => {
+        if (tx.type !== 'liya') return false;
+        const d = parseLocalDate(tx.date);
+        return d && formatLocalYMD(d) === selectedYmd;
+      })
       .reduce(
         (acc, tx) => {
           const amt = Number(tx.amount) || 0;
@@ -190,24 +196,22 @@ export const CashbookView = ({
 
       {/* Quick Buttons */}
       <div className="grid grid-cols-2 gap-2.5">
-        <motion.button
+        <button
           type="button"
-          whileTap={{ scale: 0.94 }}
           onClick={() => openEntry('sale')}
-          className="py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-black text-xs shadow-md shadow-emerald-500/25 flex items-center justify-center gap-1.5 glass-sheen"
+          className="py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-black text-xs shadow-md shadow-emerald-500/25 flex items-center justify-center gap-1.5 glass-sheen press-btn"
         >
           <Plus className="w-4 h-4 stroke-[2.6]" />
           <span>{isHi ? 'बिक्री लिखें' : 'Add Sale'}</span>
-        </motion.button>
-        <motion.button
+        </button>
+        <button
           type="button"
-          whileTap={{ scale: 0.94 }}
           onClick={() => openEntry('expense')}
-          className="py-3 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-600 text-white font-black text-xs shadow-md shadow-rose-500/25 flex items-center justify-center gap-1.5 glass-sheen"
+          className="py-3 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-600 text-white font-black text-xs shadow-md shadow-rose-500/25 flex items-center justify-center gap-1.5 glass-sheen press-btn"
         >
           <Minus className="w-4 h-4 stroke-[2.6]" />
           <span>{isHi ? 'खर्च लिखें' : 'Add Expense'}</span>
-        </motion.button>
+        </button>
       </div>
 
       {/* Khata Collections note */}
@@ -296,6 +300,8 @@ export const CashbookView = ({
             <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xl font-black text-ink-muted">₹</span>
             <input
               type="number"
+              step="any"
+              min="0.01"
               inputMode="decimal"
               required
               placeholder="0"
