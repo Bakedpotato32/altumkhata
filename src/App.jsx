@@ -62,11 +62,11 @@ export function App() {
   const { isDark, toggleTheme, hideBalances, toggleHideBalances } = useTheme();
   const { showToast } = useToast();
 
-  // Snappy 1.15s Splash with Instant Skip
+  // Fast 0.95s Splash with Instant Skip
   const [showSplash, setShowSplash] = useState(true);
   const [isUnlocked, setIsUnlocked] = useState(false);
   useEffect(() => {
-    const timer = setTimeout(() => setShowSplash(false), 1150);
+    const timer = setTimeout(() => setShowSplash(false), 950);
     return () => clearTimeout(timer);
   }, []);
 
@@ -85,7 +85,7 @@ export function App() {
     const nextIdx = TAB_ORDER.indexOf(nextTab);
     setTabDirection(nextIdx >= prevIdx ? 1 : -1);
     setCurrentTab(nextTab);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo(0, 0);
   };
 
   // Scroll-aware Liquid Glass header
@@ -229,29 +229,27 @@ export function App() {
 
   return (
     <div className="min-h-[100dvh] relative pb-dock-safe max-w-md mx-auto">
-      {/* Ambient Liquid Mesh Aurora Background */}
+      {/* Lightweight Static Liquid Mesh Aurora Background (0% GPU animation cost) */}
       <div className="liquid-mesh-bg" />
-      <div className="fixed inset-0 pointer-events-none overflow-hidden -z-10">
-        <div className="absolute -top-10 -left-10 w-64 h-64 rounded-full bg-sky-400/20 blur-3xl animate-blob-1" />
-        <div className="absolute top-1/3 -right-12 w-72 h-72 rounded-full bg-indigo-400/20 blur-3xl animate-blob-2" />
-      </div>
 
-      {/* Fast Liquid Glass Splash */}
+      {/* Fast Splash Screen (app mounts after splash fades for zero boot lag) */}
       <AnimatePresence>
         {showSplash && <SplashScreen onSkip={() => setShowSplash(false)} />}
       </AnimatePresence>
 
-      {/* 4-Digit Liquid Glass App Lock */}
-      {!showSplash && shop.isConfigured && shop.pinEnabled && shop.pinCode && !isUnlocked && (
-        <PinLockScreen
-          mode="unlock"
-          expectedPin={shop.pinCode}
-          onUnlock={() => setIsUnlocked(true)}
-        />
-      )}
+      {!showSplash && (
+        <>
+          {/* 4-Digit Liquid Glass App Lock */}
+          {shop.isConfigured && shop.pinEnabled && shop.pinCode && !isUnlocked && (
+            <PinLockScreen
+              mode="unlock"
+              expectedPin={shop.pinCode}
+              onUnlock={() => setIsUnlocked(true)}
+            />
+          )}
 
-      {/* Onboarding Wizard */}
-      <OnboardingModal isOpen={!shop.isConfigured} onComplete={setupShop} />
+          {/* Onboarding Wizard */}
+          <OnboardingModal isOpen={!shop.isConfigured} onComplete={setupShop} />
 
       {/* Sticky Scroll-Aware Liquid Glass Header */}
       <header
@@ -342,92 +340,82 @@ export function App() {
         </div>
       </header>
 
-      {/* Main Content */}
+      {/* Main Content — Instant non-blocking tab switch for Android WebView */}
       <main className="px-4 pt-1">
-        <AnimatePresence mode="wait" custom={tabDirection}>
-          {currentTab === 'home' && (
-            <motion.div
-              key="tab-home"
-              custom={tabDirection}
-              variants={pageVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-            >
-              <HomeView
-                shop={shop}
-                customers={activeAccountList}
-                transactions={transactions}
-                totalReceivables={totalReceivables}
-                totalPayables={totalPayables}
-                todayCollected={todayCollected}
-                todayGiven={todayGiven}
-                onOpenTransaction={(type) => handleOpenTransaction(type)}
-                onOpenReminders={() => setIsRemindersOpen(true)}
-                onSelectCustomer={(c) => setActivePassbookCustomer(c)}
-                onMarkReminded={markReminded}
-              />
-            </motion.div>
-          )}
+        {currentTab === 'home' && (
+          <motion.div
+            key="tab-home"
+            initial={{ opacity: 0.92, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <HomeView
+              shop={shop}
+              customers={activeAccountList}
+              transactions={transactions}
+              totalReceivables={totalReceivables}
+              totalPayables={totalPayables}
+              todayCollected={todayCollected}
+              todayGiven={todayGiven}
+              onOpenTransaction={(type) => handleOpenTransaction(type)}
+              onOpenReminders={() => setIsRemindersOpen(true)}
+              onSelectCustomer={(c) => setActivePassbookCustomer(c)}
+              onMarkReminded={markReminded}
+            />
+          </motion.div>
+        )}
 
-          {currentTab === 'customers' && (
-            <motion.div
-              key="tab-customers"
-              custom={tabDirection}
-              variants={pageVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-            >
-              <CustomersView
-                shop={shop}
-                customers={customers}
-                suppliers={suppliers}
-                onSelectCustomer={(c) => setActivePassbookCustomer(c)}
-                onOpenReceipt={(c) => setReceiptCustomer(c)}
-                onOpenAddCustomer={openAddCustomer}
-                onQuickEntry={(type, id) => handleOpenTransaction(type, id)}
-                onToggleFavorite={toggleFavorite}
-                onMarkReminded={markReminded}
-                onOpenReminders={() => setIsRemindersOpen(true)}
-              />
-            </motion.div>
-          )}
+        {currentTab === 'customers' && (
+          <motion.div
+            key="tab-customers"
+            initial={{ opacity: 0.92, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <CustomersView
+              shop={shop}
+              customers={customers}
+              suppliers={suppliers}
+              onSelectCustomer={(c) => setActivePassbookCustomer(c)}
+              onOpenReceipt={(c) => setReceiptCustomer(c)}
+              onOpenAddCustomer={openAddCustomer}
+              onQuickEntry={(type, id) => handleOpenTransaction(type, id)}
+              onToggleFavorite={toggleFavorite}
+              onMarkReminded={markReminded}
+              onOpenReminders={() => setIsRemindersOpen(true)}
+            />
+          </motion.div>
+        )}
 
-          {currentTab === 'reports' && (
-            <motion.div
-              key="tab-reports"
-              custom={tabDirection}
-              variants={pageVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-            >
-              <ReportsView
-                customers={customers}
-                allAccounts={allAccounts}
-                transactions={transactions}
-                cashbook={cashbook}
-                onSelectCustomer={(c) => setActivePassbookCustomer(c)}
-                onAddCashbookEntry={addCashbookEntry}
-                onDeleteCashbookEntry={handleDeleteCashbookEntry}
-              />
-            </motion.div>
-          )}
+        {currentTab === 'reports' && (
+          <motion.div
+            key="tab-reports"
+            initial={{ opacity: 0.92, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <ReportsView
+              customers={customers}
+              allAccounts={allAccounts}
+              transactions={transactions}
+              cashbook={cashbook}
+              onSelectCustomer={(c) => setActivePassbookCustomer(c)}
+              onAddCashbookEntry={addCashbookEntry}
+              onDeleteCashbookEntry={handleDeleteCashbookEntry}
+            />
+          </motion.div>
+        )}
 
-          {currentTab === 'settings' && (
-            <motion.div
-              key="tab-settings"
-              custom={tabDirection}
-              variants={pageVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-            >
-              <SettingsView />
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {currentTab === 'settings' && (
+          <motion.div
+            key="tab-settings"
+            initial={{ opacity: 0.92, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <SettingsView />
+          </motion.div>
+        )}
       </main>
 
       {/* Floating iOS 26 Transparent Liquid Glass Scrubbing Tab Bar + Quick Add */}
@@ -519,6 +507,8 @@ export function App() {
         cancelText={t.close}
         type="info"
       />
+        </>
+      )}
     </div>
   );
 }

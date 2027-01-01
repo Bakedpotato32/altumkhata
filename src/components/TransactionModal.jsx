@@ -887,7 +887,7 @@ export const TransactionModal = ({
           </div>
 
           {/* Pinned Submit Buttons — always visible without scrolling */}
-          <div className="px-4 py-3 border-t border-glass grid grid-cols-[1fr_auto] gap-2 shrink-0 bg-white/30 dark:bg-slate-950/25 backdrop-blur-md">
+          <div className="px-4 py-3 border-t border-glass grid grid-cols-[1fr_auto] gap-2 shrink-0 bg-white/55 dark:bg-slate-950/45">
             <button
               type="submit"
               disabled={!selectedCustomerId || computedAmount <= 0}

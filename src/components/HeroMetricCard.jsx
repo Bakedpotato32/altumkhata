@@ -62,12 +62,17 @@ export const HeroMetricCard = ({
           : 'bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-700'
       }`}
     >
-      <div className="absolute -top-14 -right-14 w-48 h-48 rounded-full bg-sky-300/25 blur-2xl pointer-events-none" />
-      <div className="absolute -bottom-16 -left-12 w-44 h-44 rounded-full bg-fuchsia-400/20 blur-2xl pointer-events-none" />
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background:
+            'radial-gradient(50% 50% at 95% 5%, rgba(125, 211, 252, 0.25) 0%, transparent 70%), radial-gradient(45% 45% at 5% 95%, rgba(232, 121, 249, 0.18) 0%, transparent 70%)'
+        }}
+      />
 
       {/* Top Row: Status + Receivable/Payable toggle (only if suppliers exist) */}
       <div className="flex items-center justify-between gap-2 mb-4 relative z-10">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/16 backdrop-blur-md border border-white/25 text-[11px] font-bold text-blue-50">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/18 border border-white/25 text-[11px] font-bold text-blue-50">
           <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" />
           <span>{t.heroBadge}</span>
         </div>
@@ -105,7 +110,7 @@ export const HeroMetricCard = ({
 
       {/* Today's Split Frosted Pills */}
       <div className="grid grid-cols-2 gap-2.5 relative z-10">
-        <div className="rounded-2xl p-3 bg-white/12 backdrop-blur-md border border-white/20">
+        <div className="rounded-2xl p-3 bg-white/14 border border-white/20">
           <div className="flex items-center justify-between text-emerald-100 mb-0.5">
             <span className="text-[10px] font-bold">{t.todayCollected}</span>
             <TrendingUp className="w-3.5 h-3.5 text-emerald-300" />
@@ -115,7 +120,7 @@ export const HeroMetricCard = ({
           </span>
         </div>
 
-        <div className="rounded-2xl p-3 bg-white/12 backdrop-blur-md border border-white/20">
+        <div className="rounded-2xl p-3 bg-white/14 border border-white/20">
           <div className="flex items-center justify-between text-rose-100 mb-0.5">
             <span className="text-[10px] font-bold">{t.todayGiven}</span>
             <TrendingDown className="w-3.5 h-3.5 text-rose-300" />
