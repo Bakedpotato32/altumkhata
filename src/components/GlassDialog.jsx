@@ -59,23 +59,23 @@ export const GlassDialog = ({
 
   const iconConfig = {
     danger: {
-      bg: 'bg-rose-500/15 text-rose-500 border-rose-500/20',
-      btn: 'bg-gradient-to-r from-rose-500 to-red-600 shadow-rose-500/30',
+      bg: 'bg-rose-500/15 text-rose-500 border-rose-500/24',
+      btn: 'lg-pill-rose',
       Icon: AlertTriangle
     },
     success: {
-      bg: 'bg-emerald-500/15 text-emerald-500 border-emerald-500/20',
-      btn: 'bg-gradient-to-r from-emerald-500 to-teal-600 shadow-emerald-500/30',
+      bg: 'bg-emerald-500/15 text-emerald-500 border-emerald-500/24',
+      btn: 'lg-pill-emerald',
       Icon: CheckCircle2
     },
     info: {
-      bg: 'bg-blue-500/15 text-blue-500 border-blue-500/20',
-      btn: 'bg-gradient-to-r from-blue-600 to-indigo-600 shadow-blue-500/30',
+      bg: 'bg-blue-500/15 text-blue-500 border-blue-500/24',
+      btn: 'lg-pill-brand',
       Icon: Info
     }
   }[type] || {
-    bg: 'bg-blue-500/15 text-blue-500 border-blue-500/20',
-    btn: 'bg-gradient-to-r from-blue-600 to-indigo-600 shadow-blue-500/30',
+    bg: 'bg-blue-500/15 text-blue-500 border-blue-500/24',
+    btn: 'lg-tint-brand',
     Icon: Info
   };
 
@@ -96,14 +96,14 @@ export const GlassDialog = ({
           if (isOpen) onClose?.();
         }}
         style={{ pointerEvents: isOpen ? 'auto' : 'none' }}
-        className="lg-overlay-backdrop absolute inset-0 bg-slate-950/55 backdrop-blur-sm"
+        className="lg-overlay-backdrop absolute inset-0 bg-slate-900/32 dark:bg-slate-950/60 backdrop-blur-sm"
       />
 
       <div
         data-state={dataState}
         onClick={(e) => e.stopPropagation()}
         style={{ pointerEvents: isOpen ? 'auto' : 'none' }}
-        className="lg-dialog-card relative w-full max-w-sm lg-sheet rounded-3xl p-5 text-center"
+        className="lg-dialog-card relative w-full max-w-sm lg-sheet rounded-[28px] p-5 text-center"
       >
         <div className={`w-14 h-14 rounded-2xl ${iconConfig.bg} border flex items-center justify-center mx-auto mb-3`}>
           <Icon className="w-7 h-7" />

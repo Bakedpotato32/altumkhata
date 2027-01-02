@@ -10,6 +10,7 @@ import { SplashScreen } from './components/SplashScreen';
 import { OnboardingModal } from './components/OnboardingModal';
 import { HomeView } from './components/HomeView';
 import { CustomersView } from './components/CustomersView';
+import { HistoryView } from './components/HistoryView';
 import { ReportsView } from './components/ReportsView';
 import { SettingsView } from './components/SettingsView';
 import { CustomerPassbookModal } from './components/CustomerPassbookModal';
@@ -24,7 +25,7 @@ import { triggerHaptic } from './utils/haptics';
 import { handleTopBackPress } from './utils/backHandler';
 import { MOTION_TIMING } from './utils/motion';
 
-const TAB_ORDER = ['home', 'customers', 'reports', 'settings'];
+const TAB_ORDER = ['home', 'customers', 'history', 'reports', 'settings'];
 
 export function App() {
   const {
@@ -34,6 +35,7 @@ export function App() {
     allAccounts,
     transactions,
     cashbook,
+    history,
     totalReceivables,
     totalPayables,
     todayCollected,
@@ -55,7 +57,10 @@ export function App() {
     restoreDeletedTransaction,
     addCashbookEntry,
     deleteCashbookEntry,
-    restoreCashbookEntry
+    restoreCashbookEntry,
+    undoHistoryItem,
+    deleteHistoryItem,
+    clearHistory
   } = useKhata();
 
   const { lang, toggleLanguage, t } = useLanguage();
@@ -201,13 +206,13 @@ export function App() {
     const snapshot = deleteCustomer(customerId);
     if (!snapshot) return;
     showToast({
-      message: `${snapshot.customer.name} ${lang === 'hi' ? 'हटा दिया गया' : 'deleted'}`,
+      message: `${snapshot.customer.name} ${lang === 'hi' ? 'डिलीट हो गया' : 'deleted'}`,
       type: 'info',
       duration: 5000,
       actionLabel: t.undo,
       onAction: () => {
         restoreDeletedCustomer(snapshot);
-        showToast({ message: lang === 'hi' ? 'खाता वापस आ गया!' : 'Account restored!', type: 'success' });
+        showToast({ message: lang === 'hi' ? 'अकाउंट वापस आ गया!' : 'Account restored!', type: 'success' });
       }
     });
   };
@@ -216,7 +221,7 @@ export function App() {
     const snapshot = deleteTransaction(txId);
     if (!snapshot) return;
     showToast({
-      message: lang === 'hi' ? 'एंट्री हटा दी गई' : 'Entry deleted',
+      message: lang === 'hi' ? 'एंट्री डिलीट हो गई' : 'Entry deleted',
       type: 'info',
       duration: 5000,
       actionLabel: t.undo,
@@ -231,7 +236,7 @@ export function App() {
     const entry = deleteCashbookEntry(id);
     if (!entry) return;
     showToast({
-      message: lang === 'hi' ? 'एंट्री हटा दी गई' : 'Entry deleted',
+      message: lang === 'hi' ? 'एंट्री डिलीट हो गई' : 'Entry deleted',
       type: 'info',
       duration: 5000,
       actionLabel: t.undo,
@@ -273,70 +278,77 @@ export function App() {
           {/* Onboarding Wizard */}
           <OnboardingModal isOpen={!shop.isConfigured} onComplete={setupShop} />
 
-      {/* Sticky Scroll-Aware Liquid Glass Header */}
-      <header
-        data-scrolled={isScrolled ? 'true' : 'false'}
-        className="lg-header-surface sticky top-0 z-40 pt-safe px-4 pb-2.5 rounded-b-3xl"
-      >
-        <div className="flex items-center justify-between gap-2">
+      {/* Floating Scroll-Aware Liquid Glass Header */}
+      <header className="sticky top-0 z-40 pt-safe px-3 pb-2">
+        <div
+          data-scrolled={isScrolled ? 'true' : 'false'}
+          className="lg-header-pill rounded-[24px] px-2.5 py-2 flex items-center justify-between gap-2"
+        >
           <div className="flex items-center gap-2.5 min-w-0">
             {shop.logo ? (
               <img
                 src={shop.logo}
                 alt="Logo"
-                className="w-10 h-10 rounded-2xl object-cover shadow-md border border-white/70 shrink-0"
+                className="w-9 h-9 rounded-[13px] object-cover shadow-sm border border-white/75 dark:border-white/25 shrink-0"
               />
             ) : (
               <img
                 src="/icon.svg"
                 alt="AltumKhata"
-                className="w-10 h-10 rounded-2xl object-cover shadow-md shadow-indigo-500/25 border border-white/60 shrink-0"
+                className="w-9 h-9 rounded-[13px] object-cover shadow-sm shadow-indigo-500/25 border border-white/65 dark:border-white/20 shrink-0"
               />
             )}
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <h1 className="font-extrabold text-ink text-base tracking-tight truncate">
-                  ALTUM<span className="text-blue-600">KHATA</span>
+                <h1 className="font-extrabold text-ink text-[15px] tracking-[-0.02em] leading-tight truncate">
+                  Altum<span className="text-blue-600 dark:text-sky-400">Khata</span>
                 </h1>
-                <span className="px-1.5 py-0.5 rounded-md bg-blue-500/12 text-blue-600 text-[9px] font-extrabold tracking-wider shrink-0">
-                  {t.proBadge}
-                </span>
               </div>
-              <p className="text-[11px] font-medium text-ink-muted truncate">
+              <p className="text-[11px] font-medium text-ink-muted leading-tight truncate">
                 {shop.shopName || t.appSubtitle}
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={toggleHideBalances}
-              title={hideBalances ? t.showBalances : t.hideBalances}
-              className="w-8 h-8 rounded-full lg-pill flex items-center justify-center text-ink-secondary press-btn"
-            >
-              {hideBalances ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </button>
+            {/* Grouped Utility Glass Capsule */}
+            <div className="lg-capsule rounded-full p-0.5 flex items-center">
+              <button
+                type="button"
+                onClick={toggleHideBalances}
+                title={hideBalances ? t.showBalances : t.hideBalances}
+                aria-label={hideBalances ? t.showBalances : t.hideBalances}
+                className="w-7 h-7 rounded-full flex items-center justify-center text-ink-secondary press-btn"
+              >
+                {hideBalances ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+              </button>
 
-            <button
-              type="button"
-              onClick={toggleTheme}
-              title={t.appearance}
-              className="w-8 h-8 rounded-full lg-pill flex items-center justify-center text-ink-secondary press-btn"
-            >
-              {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
-            </button>
+              <span className="w-px h-3.5 bg-slate-500/18 dark:bg-white/15" aria-hidden="true" />
 
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('selection');
-                toggleLanguage();
-              }}
-              className="w-8 h-8 rounded-full lg-pill flex items-center justify-center text-ink font-extrabold text-[11px] press-btn"
-            >
-              {lang === 'hi' ? 'EN' : 'हि'}
-            </button>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                title={t.appearance}
+                aria-label={t.appearance}
+                className="w-7 h-7 rounded-full flex items-center justify-center text-ink-secondary press-btn"
+              >
+                {isDark ? <Sun className="w-3.5 h-3.5 text-amber-300" /> : <Moon className="w-3.5 h-3.5" />}
+              </button>
+
+              <span className="w-px h-3.5 bg-slate-500/18 dark:bg-white/15" aria-hidden="true" />
+
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('selection');
+                  toggleLanguage();
+                }}
+                aria-label={t.languageLabel}
+                className="w-7 h-7 rounded-full flex items-center justify-center text-ink font-extrabold text-[10px] press-btn"
+              >
+                {lang === 'hi' ? 'EN' : 'हि'}
+              </button>
+            </div>
 
             <button
               type="button"
@@ -344,7 +356,7 @@ export function App() {
                 triggerHaptic('medium');
                 openAddCustomer('customer');
               }}
-              className="h-8 px-2.5 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-[11px] font-extrabold shadow-md shadow-blue-500/25 flex items-center gap-1 glass-sheen press-btn"
+              className="h-8 px-3 rounded-full lg-tint-brand text-white text-[11px] font-bold flex items-center gap-1 glass-sheen press-btn"
             >
               <Plus className="w-3.5 h-3.5 stroke-[2.6]" />
               <span>{t.addCustomerShort}</span>
@@ -354,7 +366,7 @@ export function App() {
       </header>
 
       {/* Main Content — Instant GPU-composited tab transitions */}
-      <main className="px-4 pt-1">
+      <main className="px-3.5 pt-1.5">
         {currentTab === 'home' && (
           <div key="tab-home" className="anim-view">
             <HomeView
@@ -387,6 +399,17 @@ export function App() {
               onToggleFavorite={toggleFavorite}
               onMarkReminded={markReminded}
               onOpenReminders={() => setIsRemindersOpen(true)}
+            />
+          </div>
+        )}
+
+        {currentTab === 'history' && (
+          <div key="tab-history" className="anim-view">
+            <HistoryView
+              history={history}
+              onUndoHistory={undoHistoryItem}
+              onDeleteHistoryItem={deleteHistoryItem}
+              onClearHistory={clearHistory}
             />
           </div>
         )}

@@ -154,7 +154,7 @@ export const AddCustomerModal = ({
                   value: 'supplier',
                   label: t.suppliersTab,
                   icon: Building2,
-                  activeBgClass: 'bg-gradient-to-r from-violet-600 to-purple-600 shadow-violet-500/25'
+                  activeBgClass: 'lg-tint-violet'
                 }
               ]}
             />
@@ -325,7 +325,7 @@ export const AddCustomerModal = ({
 
             <button
               type="submit"
-              className="w-full py-3 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-extrabold text-sm shadow-lg shadow-blue-500/25 active:scale-95 transition-transform flex items-center justify-center gap-1.5 glass-sheen mt-2"
+              className="w-full py-3 rounded-[18px] lg-pill-brand text-white font-bold text-sm press-btn flex items-center justify-center gap-1.5 glass-sheen mt-2"
             >
               <Check className="w-4.5 h-4.5 stroke-[2.6]" />
               <span>{t.save}</span>

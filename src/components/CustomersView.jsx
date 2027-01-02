@@ -105,10 +105,12 @@ export const CustomersView = ({
   return (
     <div className="space-y-3.5 pb-2">
       {/* Header */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 px-0.5">
         <div>
-          <h2 className="text-xl font-black text-ink tracking-tight">{t.customerDirectory}</h2>
-          <p className="text-xs text-ink-muted font-medium">
+          <h2 className="text-[22px] font-extrabold text-ink tracking-[-0.025em] leading-tight">
+            {t.customerDirectory}
+          </h2>
+          <p className="text-xs text-ink-muted font-medium mt-0.5">
             {t.allRegistered(sourceList.length)}
           </p>
         </div>
@@ -121,10 +123,10 @@ export const CustomersView = ({
                 triggerHaptic('selection');
                 onOpenReminders?.();
               }}
-              className="w-9 h-9 rounded-2xl lg-pill text-amber-500 flex items-center justify-center press-btn"
+              className="w-9 h-9 rounded-full lg-pill text-amber-500 flex items-center justify-center press-btn"
               aria-label={t.reminderLabel}
             >
-              <BellRing className="w-4.5 h-4.5" />
+              <BellRing className="w-4 h-4" />
             </button>
           )}
           <button
@@ -133,9 +135,9 @@ export const CustomersView = ({
               triggerHaptic('medium');
               onOpenAddCustomer?.(accountTab);
             }}
-            className="px-3.5 py-2 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-extrabold text-xs shadow-md shadow-indigo-500/25 flex items-center gap-1.5 glass-sheen whitespace-nowrap shrink-0 press-btn"
+            className="h-9 px-3.5 rounded-full lg-tint-brand text-white font-bold text-xs flex items-center gap-1.5 glass-sheen whitespace-nowrap shrink-0 press-btn"
           >
-            <UserPlus className="w-4 h-4" />
+            <UserPlus className="w-3.5 h-3.5" />
             <span>{accountTab === 'supplier' ? (isHi ? 'सप्लायर जोड़ें' : 'Add Supplier') : t.addNewCustomer}</span>
           </button>
         </div>
@@ -160,22 +162,22 @@ export const CustomersView = ({
             value: 'supplier',
             label: `${t.suppliersTab} (${suppliers.length})`,
             icon: Building2,
-            activeBgClass: 'bg-gradient-to-r from-violet-600 to-purple-600 shadow-violet-500/25'
+            activeBgClass: 'lg-tint-violet'
           }
         ]}
       />
 
       {/* Search */}
       <div className="relative">
-        <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-blue-600 pointer-events-none z-10">
-          <Search className="w-4.5 h-4.5" />
+        <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-blue-600 dark:text-sky-400 pointer-events-none z-10">
+          <Search className="w-4 h-4" />
         </div>
         <input
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder={t.searchPlaceholder}
-          className="w-full pl-11 pr-10 py-3 rounded-2xl lg-input text-sm font-semibold placeholder:text-ink-subtle"
+          className="w-full pl-10 pr-10 py-3 rounded-[18px] lg-input text-[13px] font-semibold placeholder:text-ink-subtle"
         />
         {searchQuery && (
           <button
@@ -183,7 +185,7 @@ export const CustomersView = ({
               triggerHaptic('light');
               setSearchQuery('');
             }}
-            className="absolute right-3 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full lg-pill flex items-center justify-center text-ink-secondary active:scale-90"
+            className="absolute right-3 top-1/2 -translate-y-1/2 w-6.5 h-6.5 rounded-full lg-pill flex items-center justify-center text-ink-secondary active:scale-90"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -207,9 +209,9 @@ export const CustomersView = ({
                 triggerHaptic('selection');
                 setStatusFilter(item.id);
               }}
-              className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-all active:scale-95 ${
+              className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap press-btn ${
                 statusFilter === item.id
-                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/25'
+                  ? 'lg-tint-brand text-white'
                   : 'lg-pill text-ink-secondary'
               }`}
             >
@@ -226,9 +228,9 @@ export const CustomersView = ({
                 triggerHaptic('selection');
                 setSelectedVillage('all');
               }}
-              className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap transition-all ${
+              className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap press-btn ${
                 selectedVillage === 'all'
-                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                  ? 'bg-slate-900/85 text-white dark:bg-white/90 dark:text-slate-900 border border-white/25'
                   : 'lg-pill text-ink-secondary'
               }`}
             >
@@ -241,9 +243,9 @@ export const CustomersView = ({
                   triggerHaptic('selection');
                   setSelectedVillage(v);
                 }}
-                className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap transition-all ${
+                className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap press-btn ${
                   selectedVillage === v
-                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                    ? 'bg-slate-900/85 text-white dark:bg-white/90 dark:text-slate-900 border border-white/25'
                     : 'lg-pill text-ink-secondary'
                 }`}
               >
@@ -256,11 +258,13 @@ export const CustomersView = ({
 
       {/* Summary Bar + Custom Sort Menu */}
       <div className="flex items-center justify-between gap-2 px-1 py-2 border-y border-glass">
-        <span className="text-xs text-ink-muted font-bold truncate tabular-nums">
+        <span className="text-xs text-ink-muted font-semibold truncate tabular-nums">
           {t.accountsCount(filteredAccounts.length)} •{' '}
           <strong
-            className={`font-black ${
-              accountTab === 'supplier' ? 'text-violet-600' : 'text-rose-600'
+            className={`font-extrabold ${
+              accountTab === 'supplier'
+                ? 'text-violet-600 dark:text-violet-400'
+                : 'text-rose-600 dark:text-rose-400'
             } ${blurClass}`}
           >
             {formatCurrency(totalFilteredDues)}
@@ -282,23 +286,25 @@ export const CustomersView = ({
         />
       </div>
 
-      {/* Helpful Swipe Hint (only when list has items) */}
+      {/* Helpful Swipe Hint */}
       {filteredAccounts.length > 0 && (
-        <p className="text-[10px] font-semibold text-ink-muted text-center -mt-1">
-          {isHi
-            ? 'स्वाइप करें: दाएँ = पैसे मिले • बाएँ = उधार दिया'
-            : 'Swipe card: right = Got Paid • left = Gave Credit'}
-        </p>
+        <div className="flex justify-center -mt-0.5">
+          <span className="px-3 py-1 rounded-full lg-subtile text-[10px] font-semibold text-ink-muted">
+            {isHi
+              ? 'स्वाइप करें: दाएँ = पैसे मिले • बाएँ = उधार दिया'
+              : 'Swipe: right = Got Paid • left = Gave Credit'}
+          </span>
+        </div>
       )}
 
       {/* List */}
       <div>
         {sourceList.length === 0 ? (
-          <div className="text-center py-12 px-6 lg-surface rounded-3xl my-2">
-            <div className="w-14 h-14 rounded-2xl bg-blue-500/12 text-blue-600 flex items-center justify-center mx-auto mb-3">
+          <div className="text-center py-12 px-6 lg-surface rounded-[26px] my-2">
+            <div className="w-14 h-14 rounded-[18px] bg-blue-500/12 border border-blue-500/20 text-blue-600 dark:text-sky-400 flex items-center justify-center mx-auto mb-3">
               {accountTab === 'supplier' ? <Building2 className="w-7 h-7" /> : <Users className="w-7 h-7" />}
             </div>
-            <h4 className="font-extrabold text-ink text-base">
+            <h4 className="font-bold text-ink text-base">
               {accountTab === 'supplier'
                 ? isHi ? 'अभी कोई सप्लायर नहीं है' : 'No suppliers yet'
                 : t.noCustomers}
@@ -313,15 +319,15 @@ export const CustomersView = ({
                 triggerHaptic('medium');
                 onOpenAddCustomer?.(accountTab);
               }}
-              className="mt-4 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold text-xs shadow-md inline-flex items-center gap-1.5 glass-sheen"
+              className="mt-4 px-5 py-2.5 rounded-full lg-tint-brand text-white font-bold text-xs inline-flex items-center gap-1.5 glass-sheen press-btn"
             >
               <UserPlus className="w-4 h-4" />
               <span>{accountTab === 'supplier' ? (isHi ? 'पहला सप्लायर जोड़ें' : 'Add Supplier') : t.addFirstCustomer}</span>
             </button>
           </div>
         ) : filteredAccounts.length === 0 ? (
-          <div className="text-center py-10 lg-surface rounded-3xl">
-            <p className="text-xs font-bold text-ink-muted">{t.noMatchingCustomers}</p>
+          <div className="text-center py-10 lg-surface rounded-[24px]">
+            <p className="text-xs font-semibold text-ink-muted">{t.noMatchingCustomers}</p>
           </div>
         ) : (
           filteredAccounts.map((customer) => (

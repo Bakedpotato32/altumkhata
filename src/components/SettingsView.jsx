@@ -92,6 +92,9 @@ export const SettingsView = ({ onPinCreated }) => {
   const [mockCode, setMockCode] = useState('');
   const [mockError, setMockError] = useState('');
   const [showPinSetup, setShowPinSetup] = useState(false);
+  const [showPinOffConfirm, setShowPinOffConfirm] = useState(false);
+  const [showReplaceConfirm, setShowReplaceConfirm] = useState(false);
+  const [pendingShopType, setPendingShopType] = useState(null);
   const fileInputRef = useRef(null);
 
   useEffect(() => { setShopName(shop.shopName || ''); }, [shop.shopName]);
@@ -140,16 +143,24 @@ export const SettingsView = ({ onPinCreated }) => {
   };
 
   const handleShopTypeChange = (nextType) => {
-    setShopType(nextType);
-    const preset = SHOP_TYPE_PRESETS[nextType];
+    if (nextType === shopType) return;
+    triggerHaptic('medium');
+    setPendingShopType(nextType);
+  };
+
+  const applyShopTypeChange = () => {
+    if (!pendingShopType) return;
+    const preset = SHOP_TYPE_PRESETS[pendingShopType];
+    setShopType(pendingShopType);
     if (preset) {
       const nextTags = isHi ? preset.tagsHi : preset.tagsEn;
-      setupShop({ shopType: nextType, customTags: nextTags });
+      setupShop({ shopType: pendingShopType, customTags: nextTags });
       showToast({
-        message: isHi ? 'दुकान के हिसाब से टैग सेट हो गए!' : 'Category tags updated for your shop!',
+        message: isHi ? 'शॉप टाइप के हिसाब से टैग सेट हो गए!' : 'Category tags updated for your shop!',
         type: 'success'
       });
     }
+    setPendingShopType(null);
   };
 
   const handleAddTag = () => {
@@ -267,50 +278,58 @@ export const SettingsView = ({ onPinCreated }) => {
     <div className="space-y-4 pb-4">
       {/* Page Title */}
       <div className="px-0.5">
-        <h2 className="text-xl font-black text-ink tracking-tight">
+        <h2 className="text-[22px] font-extrabold text-ink tracking-[-0.025em] leading-tight">
           {isHi ? 'सेटिंग्स' : 'Settings'}
         </h2>
-        <p className="text-xs text-ink-muted font-medium">
+        <p className="text-xs text-ink-muted font-medium mt-0.5">
           {isHi ? 'दुकान, लुक, बैकअप और सब कुछ यहाँ से कंट्रोल करें' : 'Customize your shop, look, tags & backups'}
         </p>
       </div>
 
       {/* 1. Shop Profile Card */}
-      <section className="lg-elevated rounded-[1.75rem] p-4 space-y-3.5">
+      <section className="lg-elevated rounded-[26px] p-4 space-y-3.5">
         <div className="flex items-center gap-3">
           <label className="relative cursor-pointer shrink-0 group">
-            <div className="w-16 h-16 rounded-2xl lg-pill overflow-hidden flex items-center justify-center">
+            <div className="w-15 h-15 rounded-[18px] lg-subtile overflow-hidden flex items-center justify-center">
               {logo ? (
                 <img src={logo} alt="Shop" className="w-full h-full object-cover" />
               ) : (
-                <Store className="w-7 h-7 text-blue-600" />
+                <Store className="w-7 h-7 text-blue-600 dark:text-sky-400" />
               )}
             </div>
-            <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-md border-2 border-white">
+            <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full lg-pill-brand text-white flex items-center justify-center">
               <Camera className="w-3 h-3" />
             </div>
             <input type="file" accept="image/*" onChange={handleLogoUpload} className="hidden" />
           </label>
 
           <div className="min-w-0 flex-1">
-            <h3 className="text-base font-black text-ink truncate">
+            <h3 className="text-[15.5px] font-extrabold text-ink truncate">
               {shop.shopName || (isHi ? 'आपकी दुकान' : 'Your Shop')}
             </h3>
             <p className="text-xs text-ink-muted truncate">
               {shop.ownerName || t.ownerName} • {shop.phone || t.noPhone}
             </p>
-            {logo && (
-              <button
-                type="button"
-                onClick={() => {
-                  setLogo(null);
-                  setupShop({ logo: null });
-                }}
-                className="text-[10px] font-bold text-rose-500 mt-0.5 hover:underline"
-              >
-                {isHi ? 'फ़ोटो हटाएं' : 'Remove photo'}
-              </button>
-            )}
+            <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+              <span className="px-2 py-0.5 rounded-full lg-subtile text-[9.5px] font-bold text-ink-secondary tabular-nums">
+                {allAccounts.length} {isHi ? 'खाते' : 'accounts'}
+              </span>
+              <span className="px-2 py-0.5 rounded-full lg-subtile text-[9.5px] font-bold text-ink-secondary tabular-nums">
+                {transactions.length} {t.entries}
+              </span>
+              {logo && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLogo(null);
+                    setupShop({ logo: null });
+                  }}
+                  className="text-[10px] font-bold text-rose-500 hover:underline ml-0.5"
+                >
+                  {isHi ? 'फ़ोटो हटाएं' : 'Remove photo'}
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -386,16 +405,16 @@ export const SettingsView = ({ onPinCreated }) => {
 
           <button
             type="submit"
-            className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-extrabold text-xs shadow-lg shadow-blue-500/25 flex items-center justify-center gap-1.5 glass-sheen press-btn"
+            className="w-full py-2.5 rounded-[16px] lg-tint-brand text-white font-bold text-xs flex items-center justify-center gap-1.5 glass-sheen press-btn"
           >
-            <Check className="w-4 h-4 stroke-[2.6]" />
+            <Check className="w-4 h-4 stroke-[2.5]" />
             <span>{t.save}</span>
           </button>
         </form>
       </section>
 
       {/* 2. Look, Theme & Language */}
-      <section className="lg-surface rounded-[1.75rem] p-4 space-y-3">
+      <section className="lg-surface rounded-[24px] p-4 space-y-3">
         <div className="flex items-center gap-2 text-xs font-extrabold text-ink">
           <Sparkles className="w-4 h-4 text-blue-600" />
           <span>{t.appearance}</span>
@@ -452,8 +471,8 @@ export const SettingsView = ({ onPinCreated }) => {
               if (val) {
                 setShowPinSetup(true);
               } else {
-                setupShop({ pinEnabled: false, pinCode: '' });
-                showToast({ message: isHi ? 'ऐप लॉक बंद हो गया' : 'App lock turned off', type: 'info' });
+                triggerHaptic('medium');
+                setShowPinOffConfirm(true);
               }
             }}
             label={isHi ? '4-अंक ऐप लॉक (PIN)' : '4-Digit App Lock (PIN)'}
@@ -463,7 +482,7 @@ export const SettingsView = ({ onPinCreated }) => {
       </section>
 
       {/* 3. Custom Item Tags */}
-      <section className="lg-surface rounded-[1.75rem] p-4 space-y-3">
+      <section className="lg-surface rounded-[24px] p-4 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-xs font-extrabold text-ink">
             <Tag className="w-4 h-4 text-indigo-600" />
@@ -491,7 +510,7 @@ export const SettingsView = ({ onPinCreated }) => {
           <button
             type="button"
             onClick={handleAddTag}
-            className="px-3.5 py-2 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs font-extrabold flex items-center gap-1 shadow-md press-btn"
+            className="px-3.5 py-2 rounded-[16px] lg-pill-brand text-white text-xs font-bold flex items-center gap-1 press-btn"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>{isHi ? 'जोड़ें' : 'Add'}</span>
@@ -518,7 +537,7 @@ export const SettingsView = ({ onPinCreated }) => {
       </section>
 
       {/* 4. Bill & Credit Preferences */}
-      <section className="lg-surface rounded-[1.75rem] p-4 space-y-3">
+      <section className="lg-surface rounded-[24px] p-4 space-y-3">
         <div className="flex items-center gap-2 text-xs font-extrabold text-ink">
           <Receipt className="w-4 h-4 text-emerald-600" />
           <span>{isHi ? 'बिल और लिमिट सेटिंग्स' : 'Bill & Limit Defaults'}</span>
@@ -603,7 +622,7 @@ export const SettingsView = ({ onPinCreated }) => {
       </section>
 
       {/* 5. Backup, Restore & Storage Vault */}
-      <section className="lg-surface rounded-[1.75rem] p-4 space-y-3">
+      <section className="lg-surface rounded-[24px] p-4 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-xs font-extrabold text-ink">
             <HardDrive className="w-4 h-4 text-sky-600" />
@@ -740,14 +759,14 @@ export const SettingsView = ({ onPinCreated }) => {
       </section>
 
       {/* 6. Support & About */}
-      <section className="lg-surface rounded-[1.75rem] p-4 space-y-2.5">
+      <section className="lg-surface rounded-[24px] p-4 space-y-2.5">
         <button
           type="button"
           onClick={() => {
             triggerHaptic('success');
             openKaranSupportChat();
           }}
-          className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-extrabold text-xs shadow-lg shadow-emerald-500/25 flex items-center justify-between glass-sheen press-btn"
+          className="w-full py-3 px-4 rounded-[18px] lg-tint-emerald text-white font-bold text-xs flex items-center justify-between glass-sheen press-btn"
         >
           <div className="flex items-center gap-2.5">
             <MessageCircle className="w-5 h-5 fill-current" />
@@ -850,10 +869,13 @@ export const SettingsView = ({ onPinCreated }) => {
             </button>
             <button
               type="button"
-              onClick={() => applyRestore('replace')}
+              onClick={() => {
+                triggerHaptic('heavy');
+                setShowReplaceConfirm(true);
+              }}
               className="w-full py-3 rounded-2xl bg-rose-500/12 border border-rose-500/25 text-rose-600 text-xs font-extrabold active:scale-95 transition-transform"
             >
-              {isHi ? 'सब बदलकर यही डालें (Replace)' : 'Replace all current data'}
+              {isHi ? 'सब बदलकर यही डालो (Replace)' : 'Replace all current data'}
             </button>
             <button
               type="button"
@@ -923,6 +945,61 @@ export const SettingsView = ({ onPinCreated }) => {
           </div>
         </form>
       </GlassSheet>
+
+      {/* Shop Type Change Confirmation */}
+      <GlassDialog
+        isOpen={Boolean(pendingShopType)}
+        onClose={() => setPendingShopType(null)}
+        onConfirm={applyShopTypeChange}
+        title={isHi ? 'शॉप टाइप बदलें?' : 'Change shop type?'}
+        message={
+          isHi
+            ? 'शॉप टाइप बदलने से आपके पुराने आइटम टैग्स नए प्रीसेट से बदल जाएंगे।'
+            : 'Changing shop type will replace your current item tags with the new preset.'
+        }
+        confirmText={isHi ? 'हाँ, बदलो' : 'Yes, Change'}
+        cancelText={t.cancel}
+        type="info"
+      />
+
+      {/* PIN Off Confirmation */}
+      <GlassDialog
+        isOpen={showPinOffConfirm}
+        onClose={() => setShowPinOffConfirm(false)}
+        onConfirm={() => {
+          setShowPinOffConfirm(false);
+          setupShop({ pinEnabled: false, pinCode: '' });
+          showToast({ message: isHi ? 'ऐप लॉक ऑफ़ हो गया' : 'App lock turned off', type: 'info' });
+        }}
+        title={isHi ? 'ऐप लॉक बंद करें?' : 'Turn off App Lock?'}
+        message={
+          isHi
+            ? 'ऐप लॉक ऑफ़ करने के बाद कोई भी सीधे आपका खाता खोल सकेगा।'
+            : 'Anyone with your phone will be able to open your ledger without a PIN.'
+        }
+        confirmText={isHi ? 'हाँ, बंद करो' : 'Yes, Turn Off'}
+        cancelText={t.cancel}
+        type="danger"
+      />
+
+      {/* Double Confirmation for Full Replace Restore */}
+      <GlassDialog
+        isOpen={showReplaceConfirm && Boolean(pendingRestore)}
+        onClose={() => setShowReplaceConfirm(false)}
+        onConfirm={() => {
+          setShowReplaceConfirm(false);
+          applyRestore('replace');
+        }}
+        title={isHi ? 'पक्का पूरा डेटा रिप्लेस करें?' : 'Replace ALL current data?'}
+        message={
+          isHi
+            ? `अभी का सारा डेटा हटकर बैकअप (${pendingRestore?.counts.customers || 0} अकाउंट, ${pendingRestore?.counts.transactions || 0} एंट्री) से बदल जाएगा।`
+            : `All existing data will be replaced with this backup (${pendingRestore?.counts.customers || 0} accounts, ${pendingRestore?.counts.transactions || 0} entries).`
+        }
+        confirmText={isHi ? 'हाँ, रिप्लेस करो' : 'Yes, Replace'}
+        cancelText={t.cancel}
+        type="danger"
+      />
 
       {/* Purge Confirmation Dialog */}
       <GlassDialog

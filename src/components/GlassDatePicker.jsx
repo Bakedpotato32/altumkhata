@@ -189,11 +189,11 @@ export const GlassDatePicker = ({ isOpen, onClose, value, onChange, title }) => 
                 type="button"
                 key={dayNum}
                 onClick={() => handleSelectDay(dayNum)}
-                className={`h-9 rounded-xl text-xs font-bold tabular-nums transition-all flex flex-col items-center justify-center active:scale-90 ${
+                className={`h-9 rounded-xl text-xs font-bold tabular-nums transition-all flex flex-col items-center justify-center press-btn ${
                   isSelected
-                    ? 'bg-gradient-to-tr from-blue-600 via-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/30'
+                    ? 'lg-pill-brand text-white'
                     : isToday
-                    ? 'bg-blue-500/15 text-blue-600 border border-blue-500/40'
+                    ? 'bg-blue-500/15 text-blue-600 dark:text-sky-300 border border-blue-500/35'
                     : 'text-ink hover:bg-slate-500/10'
                 }`}
               >
@@ -218,7 +218,7 @@ export const GlassDatePicker = ({ isOpen, onClose, value, onChange, title }) => 
           <button
             type="button"
             onClick={handleConfirm}
-            className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-extrabold text-xs shadow-md shadow-indigo-500/25 active:scale-95 transition-transform flex items-center justify-center gap-1.5"
+            className="flex-1 py-2.5 rounded-[14px] lg-pill-brand text-white font-bold text-xs press-btn flex items-center justify-center gap-1.5"
           >
             <Check className="w-4 h-4" />
             <span>{t.apply}</span>

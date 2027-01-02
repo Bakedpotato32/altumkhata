@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
-import { Home, Users, BarChart3, SlidersHorizontal, Plus } from 'lucide-react';
+import { Home, Users, History, BarChart3, SlidersHorizontal, Plus } from 'lucide-react';
 import { triggerHaptic } from '../utils/haptics';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -47,6 +47,7 @@ export const GlassDock = ({ currentTab, setTab, onQuickAdd }) => {
   const tabs = [
     { id: 'home', label: t.dockHome, icon: Home },
     { id: 'customers', label: t.dockLedger, icon: Users },
+    { id: 'history', label: t.dockHistory, icon: History },
     { id: 'reports', label: t.dockReports, icon: BarChart3 },
     { id: 'settings', label: t.dockSettings, icon: SlidersHorizontal }
   ];
@@ -266,19 +267,19 @@ export const GlassDock = ({ currentTab, setTab, onQuickAdd }) => {
   };
 
   return (
-    <div className="fixed left-1/2 -translate-x-1/2 z-[90] w-[93%] max-w-[26.5rem] bottom-dock-safe flex items-center gap-2.5">
+    <div className="fixed left-1/2 -translate-x-1/2 z-[90] w-[95%] max-w-[27.5rem] bottom-dock-safe flex items-center gap-2">
       {/* Main Floating Liquid Glass Sliding Tab Bar */}
       <nav
         aria-label="Main navigation"
-        className="lg-dock flex-1 rounded-full p-1.5 relative select-none"
+        className="lg-dock flex-1 rounded-full p-1 relative select-none"
       >
         <div
           ref={trackRef}
           onPointerDown={handleTrackPointerDown}
           style={{ touchAction: 'none' }}
-          className="relative flex items-center h-[52px] cursor-grab active:cursor-grabbing"
+          className="relative flex items-center h-[50px] cursor-grab active:cursor-grabbing"
         >
-          {/* Compositor-only sliding glass lens (zero React re-renders during drag) */}
+          {/* Clean compositor-only sliding glass lens (no harsh white top stripe) */}
           {slotWidth > 0 && (
             <div
               ref={lensRef}
@@ -288,9 +289,7 @@ export const GlassDock = ({ currentTab, setTab, onQuickAdd }) => {
                 transform: `translate3d(${activeIndex * slotWidth}px, 0, 0)`
               }}
               className="dock-lens absolute top-0 bottom-0 left-0 rounded-full lg-dock-lens pointer-events-none z-0 overflow-hidden"
-            >
-              <div className="absolute inset-x-3 top-0.5 h-[2px] rounded-full bg-white/75" />
-            </div>
+            />
           )}
 
           {/* Real native buttons for instant taps, sliding, and keyboard access */}
@@ -313,11 +312,11 @@ export const GlassDock = ({ currentTab, setTab, onQuickAdd }) => {
                   triggerHaptic('selection');
                   setTab(tab.id);
                 }}
-                className="dock-tab-btn relative z-10 flex-1 h-full flex flex-col items-center justify-center rounded-full"
+                className="dock-tab-btn relative z-10 flex-1 min-w-0 h-full flex flex-col items-center justify-center rounded-full px-0.5"
               >
-                <span className="dock-tab-inner flex flex-col items-center justify-center">
-                  <Icon className="dock-tab-icon w-[19px] h-[19px]" />
-                  <span className="dock-tab-label text-[10px] mt-0.5 tracking-tight">
+                <span className="dock-tab-inner flex flex-col items-center justify-center max-w-full">
+                  <Icon className="dock-tab-icon w-[17px] h-[17px]" />
+                  <span className="dock-tab-label text-[9px] leading-none mt-1 tracking-tight truncate max-w-full">
                     {tab.label}
                   </span>
                 </span>
@@ -327,7 +326,7 @@ export const GlassDock = ({ currentTab, setTab, onQuickAdd }) => {
         </div>
       </nav>
 
-      {/* Detached Floating Circular Quick-Add Button */}
+      {/* Detached Floating Translucent Liquid Glass Quick-Add Orb */}
       <button
         type="button"
         onClick={() => {
@@ -335,9 +334,9 @@ export const GlassDock = ({ currentTab, setTab, onQuickAdd }) => {
           onQuickAdd();
         }}
         aria-label={t.dockAdd}
-        className="w-[60px] h-[60px] rounded-full bg-gradient-to-tr from-blue-600 via-indigo-600 to-violet-600 text-white flex items-center justify-center shrink-0 glass-sheen border border-white/60 shadow-[0_12px_26px_-8px_rgba(37,99,235,0.5)] active:scale-90 transition-transform duration-100"
+        className="w-[54px] h-[54px] rounded-full lg-tint-brand text-white flex items-center justify-center shrink-0 glass-sheen press-btn"
       >
-        <Plus className="w-7 h-7 stroke-[2.5]" />
+        <Plus className="w-6 h-6 stroke-[2.5]" />
       </button>
     </div>
   );

@@ -206,7 +206,7 @@ export const GlassSheet = ({
           if (isInteractive) onClose?.();
         }}
         style={{ pointerEvents: isOpen ? 'auto' : 'none' }}
-        className="lg-overlay-backdrop absolute inset-0 bg-slate-950/52 backdrop-blur-[6px]"
+        className="lg-overlay-backdrop absolute inset-0 bg-slate-900/28 dark:bg-slate-950/58 backdrop-blur-[6px]"
       />
 
       {/* Glass Sheet Panel */}
@@ -216,7 +216,7 @@ export const GlassSheet = ({
         data-dragging="false"
         onClick={(e) => e.stopPropagation()}
         style={{ pointerEvents: isOpen ? 'auto' : 'none' }}
-        className={`lg-sheet-panel relative w-full ${maxWidth} ${height} ${maxHeight} lg-sheet rounded-t-[2.1rem] sm:rounded-[2.1rem] flex flex-col overflow-hidden pb-safe border-t border-white/60 dark:border-white/15 shadow-2xl ${className}`}
+        className={`lg-sheet-panel relative w-full ${maxWidth} ${height} ${maxHeight} lg-sheet rounded-t-[2.1rem] sm:rounded-[2.1rem] flex flex-col overflow-hidden pb-safe ${className}`}
       >
         {showHandle && (
           <div

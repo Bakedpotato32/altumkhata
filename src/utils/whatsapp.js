@@ -50,7 +50,7 @@ const safeFormatDate = (value, locale, opts) => {
  */
 export const openKaranSupportChat = () => {
   const message = encodeURIComponent(
-    '🙏 नमस्ते करण जी!\nमुझे AltumKhata ऐप के संबंध में सहायता / जानकारी चाहिए।'
+    '🙏 हेलो करण भाई!\nमुझे AltumKhata ऐप के बारे में थोड़ी हेल्प चाहिए।'
   );
   openExternalUrl(`https://api.whatsapp.com/send?phone=917054937918&text=${message}`);
 };
@@ -79,10 +79,10 @@ export const buildItemizedWhatsAppBill = ({ customer, shop = {}, transactions = 
 
   const balanceLineHi =
     balance > 0
-      ? `🔴 *कुल देय बाकी (Balance): ${formatCurrency(balance)}*\n`
+      ? `🔴 *टोटल बाकी (लेना है): ${formatCurrency(balance)}*\n`
       : balance < 0
-      ? `🟢 *आपका एडवांस जमा: ${formatCurrency(Math.abs(balance))}*\n`
-      : `🟢 *पूरा हिसाब क्लियर (₹0)*\n`;
+      ? `🟢 *एडवांस जमा: ${formatCurrency(Math.abs(balance))}*\n`
+      : `🟢 *सब क्लियर! (₹0)*\n`;
 
   const balanceLineEn =
     balance > 0
@@ -96,18 +96,18 @@ export const buildItemizedWhatsAppBill = ({ customer, shop = {}, transactions = 
     if (shop.address) bill += `📍 ${shop.address}\n`;
     if (shop.phone) bill += `📞 ${shop.phone}\n`;
     bill += `─────────────────────\n`;
-    bill += `👤 *ग्राहक:* ${greeting}\n`;
-    bill += `📅 *दिनांक:* ${todayStr}\n`;
+    bill += `👤 *कस्टमर:* ${greeting}\n`;
+    bill += `📅 *डेट:* ${todayStr}\n`;
     bill += `─────────────────────\n`;
-    bill += `*हालिया हिसाब विवरण:*\n`;
+    bill += `*हिसाब की डिटेल:*\n`;
 
     if (custTxs.length === 0) {
-      bill += `• पुराना बकाया हिसाब\n`;
+      bill += `• पुराना बाकी बैलेंस\n`;
     } else {
       custTxs.forEach((tx) => {
         const txDate = safeFormatDate(tx.date, 'hi-IN', { day: '2-digit', month: 'short' });
-        const sign = tx.type === 'diya' ? '(-) ' : '(+) ';
-        bill += `• ${txDate ? `${txDate}: ` : ''}${tx.tag} ${sign}${formatCurrency(tx.amount)}\n`;
+        const sign = tx.type === 'diya' ? '↑ +' : '↓ −';
+        bill += `• ${txDate ? `${txDate}: ` : ''}${tx.tag} (${sign}${formatCurrency(tx.amount)})\n`;
         if (tx.note) bill += `   _${tx.note}_\n`;
       });
     }
@@ -117,10 +117,10 @@ export const buildItemizedWhatsAppBill = ({ customer, shop = {}, transactions = 
     bill += `─────────────────────\n`;
 
     if (upiLink) {
-      bill += `\n💳 *ऑनलाइन UPI से तुरंत भुगतान करें:*\n${upiLink}\n`;
+      bill += `\n💳 *ऑनलाइन UPI से सीधे Pay करो:*\n${upiLink}\n`;
     }
 
-    bill += `\n🙏 *समय पर भुगतान कर खाता व्यवस्थित रखें।*\n_दुकानदार: ${shop.ownerName || ''}_\n\n_AltumKhata • Made by Karan with love 💕_`;
+    bill += `\n🙏 *टाइम पर पेमेंट कर देना जी, थैंक यू!*\n_${shop.ownerName || ''}_\n\n_AltumKhata • Made by Karan with love 💕_`;
     return bill;
   }
 
@@ -208,26 +208,27 @@ export const sendWhatsAppReminder = ({ customer, shop = {}, mode = 'polite', lan
     }
   } else if (mode === 'firm') {
     message =
-      `⚠️ *महत्वपूर्ण सूचना - बकाया हिसाब*\n\n` +
-      `श्रीमान *${greeting} जी*,\n` +
-      `*${shopLabel}* पर आपका कुल बाकी *${formatCurrency(balance)}* काफी समय से लंबित है।\n\n` +
-      `कृपया आज ही भुगतान कर खाता व्यवस्थित करें ताकि भविष्य की उधारी सेवा बाधित न हो।\n` +
-      (upiLink ? `\n💳 *UPI भुगतान लिंक:* \n${upiLink}\n` : '') +
-      `\nसंपर्क: ${shop.phone || ''}\n\n_AltumKhata • Made by Karan with love 💕_`;
+      `⚠️ *पेमेंट रिमाइंडर*\n\n` +
+      `हेलो *${greeting} जी*,\n` +
+      `*${shopLabel}* का आपका *${formatCurrency(balance)}* काफी टाइम से बाकी है।\n\n` +
+      `प्लीज़ आज पेमेंट क्लियर कर दो, ताकि आगे भी उधार आराम से चलता रहे।\n` +
+      (upiLink ? `\n💳 *UPI से Pay करो:*\n${upiLink}\n` : '') +
+      (shop.phone ? `\nफ़ोन: ${shop.phone}\n` : '') +
+      `\n_AltumKhata • Made by Karan with love 💕_`;
   } else if (mode === 'festive') {
     message =
-      `🌸 *नमस्ते ${greeting} जी!*\n\n` +
-      `आशा है आप सकुशल हैं। *${shopLabel}* पर आपका चालू बाकी *${formatCurrency(balance)}* है।\n\n` +
-      `महीने का हिसाब चुकता करने हेतु समय निकालें।\n` +
-      (upiLink ? `\n💳 *UPI भुगतान:* \n${upiLink}\n` : '') +
-      `\nधन्यवाद! 🙏\n_${shop.ownerName || ''}_\n\n_AltumKhata • Made by Karan with love 💕_`;
+      `🌸 *हेलो ${greeting} जी!*\n\n` +
+      `सब बढ़िया होगा। *${shopLabel}* पर आपका इस महीने का बैलेंस *${formatCurrency(balance)}* है।\n\n` +
+      `जब भी फ़्री हो, महीने का हिसाब क्लियर कर देना जी।\n` +
+      (upiLink ? `\n💳 *UPI से Pay करो:*\n${upiLink}\n` : '') +
+      `\nथैंक यू! 🙏\n_${shop.ownerName || ''}_\n\n_AltumKhata • Made by Karan with love 💕_`;
   } else {
     message =
       `🙏 *नमस्ते ${greeting} जी!*\n\n` +
-      `🏪 *${shopLabel}* पर आपका कुल बाकी हिसाब *${formatCurrency(balance)}* है।\n\n` +
-      `📦 कृपया सुविधानुसार भुगतान करने की कृपा करें।\n` +
-      (upiLink ? `\n💳 *ऑनलाइन UPI से तुरंत पे करें:* \n${upiLink}\n` : '') +
-      `\nधन्यवाद! 🙏\n_दुकानदार: ${shop.ownerName || ''}${shop.phone ? ` (${shop.phone})` : ''}_\n\n_AltumKhata • Made by Karan with love 💕_`;
+      `🏪 *${shopLabel}* पर आपका टोटल बाकी *${formatCurrency(balance)}* है।\n\n` +
+      `📦 जब भी सुविधा हो, पेमेंट कर देना जी।\n` +
+      (upiLink ? `\n💳 *ऑनलाइन UPI से सीधे Pay करो:*\n${upiLink}\n` : '') +
+      `\nथैंक यू! 🙏\n_${shop.ownerName || ''}${shop.phone ? ` (${shop.phone})` : ''}_\n\n_AltumKhata • Made by Karan with love 💕_`;
   }
 
   const encodedMsg = encodeURIComponent(message);

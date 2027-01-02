@@ -33,10 +33,10 @@ export const GlassToggle = ({ checked, onChange, label, description, icon: Icon 
       </div>
 
       <div
-        className={`relative w-12 h-7 rounded-full p-0.5 transition-colors duration-200 shrink-0 border ${
+        className={`relative w-12 h-7 rounded-full p-0.5 transition-all duration-200 shrink-0 border ${
           checked
-            ? 'bg-gradient-to-r from-blue-600 to-indigo-600 border-white/30 shadow-inner'
-            : 'bg-slate-400/30 border-white/40'
+            ? 'lg-pill-brand !shadow-inner'
+            : 'bg-slate-400/28 dark:bg-white/10 border-white/45 dark:border-white/15'
         }`}
       >
         <div

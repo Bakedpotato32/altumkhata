@@ -32,17 +32,15 @@ export const ReportsView = ({
   const isHi = lang === 'hi';
   const blurClass = hideBalances ? 'balance-hidden' : 'balance-visible';
 
-  const [subTab, setSubTab] = useState('analytics'); // 'analytics' | 'cashbook'
-  const [period, setPeriod] = useState('7d'); // 'today' | '7d' | '30d' | 'all'
+  const [subTab, setSubTab] = useState('analytics');
+  const [period, setPeriod] = useState('7d');
 
-  // Only include customer transactions in cashbook drawer & customer analytics
   const customerIdSet = useMemo(() => new Set(customers.map((c) => c.id)), [customers]);
   const customerTxs = useMemo(
     () => transactions.filter((tx) => customerIdSet.has(tx.customerId)),
     [transactions, customerIdSet]
   );
 
-  // Filter transactions by selected period (aligned to local day starts, excludes future dates)
   const filteredTxs = useMemo(() => {
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
@@ -73,7 +71,6 @@ export const ReportsView = ({
     return { given, got, net: got - given, efficiency };
   }, [filteredTxs]);
 
-  // 7-day bar buckets for crisp animated chart (safe Devanagari weekday names)
   const chartDays = useMemo(() => {
     const days = [];
     for (let i = 6; i >= 0; i--) {
@@ -103,7 +100,6 @@ export const ReportsView = ({
     return { days, maxVal };
   }, [customerTxs, weekdayNames]);
 
-  // Aging analysis across due customers
   const aging = useMemo(() => {
     const now = Date.now();
     const buckets = { fresh: 0, mid: 0, old: 0 };
@@ -121,7 +117,6 @@ export const ReportsView = ({
     return { ...buckets, total };
   }, [customers]);
 
-  // Top debtors
   const topDebtors = useMemo(() => {
     return customers
       .filter((c) => c.balance > 0)
@@ -129,7 +124,6 @@ export const ReportsView = ({
       .slice(0, 5);
   }, [customers]);
 
-  // Village / Area breakdown
   const areaBreakdown = useMemo(() => {
     const map = {};
     customers
@@ -146,8 +140,7 @@ export const ReportsView = ({
     return { list, maxAmt };
   }, [customers, isHi]);
 
-  // SVG Donut math
-  const radius = 28;
+  const radius = 30;
   const circumference = 2 * Math.PI * radius;
   const strokeOffset = circumference - (summary.efficiency / 100) * circumference;
 
@@ -169,9 +162,11 @@ export const ReportsView = ({
   return (
     <div className="space-y-4 pb-3">
       {/* Header */}
-      <div>
-        <h2 className="text-xl font-black text-ink tracking-tight">{t.reportsTitle}</h2>
-        <p className="text-xs text-ink-muted font-medium">
+      <div className="px-0.5">
+        <h2 className="text-[22px] font-extrabold text-ink tracking-[-0.025em] leading-tight">
+          {t.reportsTitle}
+        </h2>
+        <p className="text-xs text-ink-muted font-medium mt-0.5">
           {isHi ? 'पूरी दुकान की कमाई, बाकी और रोज़नामचा' : 'Track collections, aging & daily cash'}
         </p>
       </div>
@@ -187,7 +182,7 @@ export const ReportsView = ({
             value: 'cashbook',
             label: t.cashbook,
             icon: BookOpen,
-            activeBgClass: 'bg-gradient-to-r from-emerald-500 to-teal-600 shadow-emerald-500/25'
+            activeBgClass: 'lg-tint-emerald'
           }
         ]}
       />
@@ -216,9 +211,9 @@ export const ReportsView = ({
                   triggerHaptic('selection');
                   setPeriod(p.id);
                 }}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all active:scale-95 ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap press-btn ${
                   period === p.id
-                    ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md'
+                    ? 'lg-tint-brand text-white'
                     : 'lg-pill text-ink-secondary'
                 }`}
               >
@@ -227,40 +222,51 @@ export const ReportsView = ({
             ))}
           </div>
 
-          {/* KPI Deck + SVG Efficiency Ring */}
-          <div className="lg-elevated rounded-[1.75rem] p-4 flex items-center justify-between gap-3">
+          {/* KPI Deck + Luminous SVG Efficiency Ring */}
+          <section className="lg-elevated rounded-[26px] p-4 flex items-center justify-between gap-3">
             <div className="space-y-2.5 flex-1 min-w-0">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 flex items-center justify-center shrink-0">
+              <div className="flex items-center gap-2.5 p-2 rounded-[16px] lg-subtile">
+                <div className="w-8 h-8 rounded-[11px] bg-emerald-500/15 border border-emerald-500/22 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0">
                   <TrendingUp className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <span className="text-[10px] font-bold text-ink-muted block">{t.receivePayment}</span>
-                  <span className={`text-sm font-black text-emerald-600 tabular-nums ${blurClass}`}>
+                  <span className="text-[10px] font-semibold text-ink-muted block leading-tight">
+                    {t.receivePayment}
+                  </span>
+                  <span className={`text-[15px] font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums ${blurClass}`}>
                     {formatCurrency(summary.got)}
                   </span>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-rose-500/15 text-rose-600 flex items-center justify-center shrink-0">
+              <div className="flex items-center gap-2.5 p-2 rounded-[16px] lg-subtile">
+                <div className="w-8 h-8 rounded-[11px] bg-rose-500/15 border border-rose-500/22 text-rose-600 dark:text-rose-300 flex items-center justify-center shrink-0">
                   <TrendingDown className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <span className="text-[10px] font-bold text-ink-muted block">{t.giveCredit}</span>
-                  <span className={`text-sm font-black text-rose-600 tabular-nums ${blurClass}`}>
+                  <span className="text-[10px] font-semibold text-ink-muted block leading-tight">
+                    {t.giveCredit}
+                  </span>
+                  <span className={`text-[15px] font-extrabold text-rose-600 dark:text-rose-400 tabular-nums ${blurClass}`}>
                     {formatCurrency(summary.given)}
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* SVG Recovery Ring */}
-            <div className="relative w-20 h-20 flex items-center justify-center shrink-0">
-              <svg width="72" height="72" className="-rotate-90">
-                <circle cx="36" cy="36" r={radius} stroke="currentColor" strokeWidth="7" fill="none" className="text-slate-400/20" />
+            <div className="relative w-[86px] h-[86px] flex items-center justify-center shrink-0">
+              <svg width="78" height="78" viewBox="0 0 78 78" className="-rotate-90">
                 <circle
-                  cx="36"
-                  cy="36"
+                  cx="39"
+                  cy="39"
+                  r={radius}
+                  stroke="currentColor"
+                  strokeWidth="7"
+                  fill="none"
+                  className="text-slate-400/20 dark:text-white/10"
+                />
+                <circle
+                  cx="39"
+                  cy="39"
                   r={radius}
                   stroke="#10b981"
                   strokeWidth="7"
@@ -272,61 +278,95 @@ export const ReportsView = ({
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-sm font-black text-ink tabular-nums">{summary.efficiency}%</span>
-                <span className="text-[8px] font-bold text-ink-muted">{isHi ? 'वसूली' : 'Recovery'}</span>
+                <span className="text-[15px] font-extrabold text-ink tabular-nums leading-none">
+                  {summary.efficiency}%
+                </span>
+                <span className="text-[8.5px] font-bold text-ink-muted mt-1">
+                  {isHi ? 'वसूली' : 'Recovery'}
+                </span>
               </div>
             </div>
-          </div>
+          </section>
 
-          {/* 7-Day Bar Chart */}
-          <div className="lg-surface rounded-[1.75rem] p-4">
-            <h3 className="text-xs font-black text-ink mb-3">
-              {isHi ? 'रोज़ का उधार vs जमा' : 'Daily Credit vs Collection'}
-            </h3>
-            <div className="flex items-end justify-between gap-2 h-28 px-1">
-              {chartDays.days.map((d, idx) => {
-                const givenH = Math.max(d.given > 0 ? 10 : 3, (d.given / chartDays.maxVal) * 100);
-                const gotH = Math.max(d.got > 0 ? 10 : 3, (d.got / chartDays.maxVal) * 100);
-                return (
-                  <div key={d.key} className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
-                    <div className="flex items-end gap-1 h-20 w-full justify-center">
-                      <div
-                        style={{ height: `${givenH}%`, animationDelay: `${idx * 35}ms` }}
-                        className={`anim-grow-y w-2.5 rounded-t-full ${
-                          d.given > 0 ? 'bg-gradient-to-t from-rose-500 to-pink-400' : 'bg-slate-400/20'
-                        }`}
-                      />
-                      <div
-                        style={{ height: `${gotH}%`, animationDelay: `${idx * 35 + 45}ms` }}
-                        className={`anim-grow-y w-2.5 rounded-t-full ${
-                          d.got > 0 ? 'bg-gradient-to-t from-emerald-500 to-teal-300' : 'bg-slate-400/20'
-                        }`}
-                      />
-                    </div>
-                    <span className="text-[10px] font-bold text-ink-muted">{d.label}</span>
-                  </div>
-                );
-              })}
+          {/* 7-Day Bar Chart with Gridlines */}
+          <section className="lg-surface rounded-[24px] p-4">
+            <div className="flex items-center justify-between mb-3.5">
+              <h3 className="text-[13px] font-bold text-ink">
+                {isHi ? 'रोज़ का उधार vs जमा' : 'Daily Credit vs Collection'}
+              </h3>
+              <div className="flex items-center gap-2.5 text-[10px] font-semibold text-ink-muted">
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                  {isHi ? 'उधार' : 'Given'}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  {isHi ? 'जमा' : 'Got'}
+                </span>
+              </div>
             </div>
-          </div>
+
+            <div className="relative h-28 pt-1">
+              <div
+                className="absolute inset-x-0 top-1 bottom-6 flex flex-col justify-between pointer-events-none"
+                aria-hidden="true"
+              >
+                <div className="border-t border-dashed border-[color:var(--lg-gridline)]" />
+                <div className="border-t border-dashed border-[color:var(--lg-gridline)]" />
+                <div className="border-t border-[color:var(--lg-divider)]" />
+              </div>
+
+              <div className="relative flex items-end justify-between gap-2 h-full px-1">
+                {chartDays.days.map((d, idx) => {
+                  const givenH = Math.max(d.given > 0 ? 12 : 4, (d.given / chartDays.maxVal) * 100);
+                  const gotH = Math.max(d.got > 0 ? 12 : 4, (d.got / chartDays.maxVal) * 100);
+                  return (
+                    <div key={d.key} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
+                      <div className="flex items-end gap-1 h-20 w-full justify-center">
+                        <div
+                          style={{ height: `${givenH}%`, animationDelay: `${idx * 35}ms` }}
+                          className={`anim-grow-y w-2.5 rounded-full ${
+                            d.given > 0
+                              ? 'bg-gradient-to-t from-rose-500/90 to-pink-400/90'
+                              : 'bg-slate-400/20 dark:bg-white/10'
+                          }`}
+                        />
+                        <div
+                          style={{ height: `${gotH}%`, animationDelay: `${idx * 35 + 45}ms` }}
+                          className={`anim-grow-y w-2.5 rounded-full ${
+                            d.got > 0
+                              ? 'bg-gradient-to-t from-emerald-500/90 to-teal-300/90'
+                              : 'bg-slate-400/20 dark:bg-white/10'
+                          }`}
+                        />
+                      </div>
+                      <span className="text-[10px] font-semibold text-ink-muted leading-none">
+                        {d.label}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
 
           {/* Aging Analysis */}
-          <div className="lg-surface rounded-[1.75rem] p-4 space-y-2.5">
-            <h3 className="text-xs font-black text-ink flex items-center gap-1.5">
+          <section className="lg-surface rounded-[24px] p-4 space-y-3">
+            <h3 className="text-[13px] font-bold text-ink flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-amber-500" />
               <span>{isHi ? 'कितना पुराना बाकी है?' : 'Due Aging'}</span>
             </h3>
             {[
               { label: isHi ? '0–7 दिन' : '0–7 days', amt: aging.fresh, bar: 'from-emerald-500 to-teal-400' },
               { label: isHi ? '8–30 दिन' : '8–30 days', amt: aging.mid, bar: 'from-amber-400 to-orange-500' },
-              { label: isHi ? '30+ दिन' : '30+ days', amt: aging.old, bar: 'from-rose-500 to-red-600' }
+              { label: isHi ? '30+ दिन' : '30+ days', amt: aging.old, bar: 'from-rose-500 to-red-500' }
             ].map((row) => (
-              <div key={row.label} className="space-y-1">
-                <div className="flex justify-between text-[11px] font-bold tabular-nums">
+              <div key={row.label} className="space-y-1.5">
+                <div className="flex justify-between text-[11px] font-semibold tabular-nums">
                   <span className="text-ink-secondary">{row.label}</span>
-                  <span className={`text-ink ${blurClass}`}>{formatCurrency(row.amt)}</span>
+                  <span className={`font-bold text-ink ${blurClass}`}>{formatCurrency(row.amt)}</span>
                 </div>
-                <div className="h-2 rounded-full bg-slate-500/15 overflow-hidden">
+                <div className="h-2 rounded-full bg-slate-500/14 dark:bg-white/10 overflow-hidden">
                   <div
                     className={`h-full rounded-full bg-gradient-to-r ${row.bar}`}
                     style={{ width: `${Math.max(row.amt > 0 ? 4 : 0, (row.amt / aging.total) * 100)}%` }}
@@ -334,78 +374,82 @@ export const ReportsView = ({
                 </div>
               </div>
             ))}
-          </div>
+          </section>
 
-          {/* Top Debtors */}
+          {/* Top Debtors — Clean Inset Grouped Glass List */}
           {topDebtors.length > 0 && (
-            <div className="lg-surface rounded-[1.75rem] p-4 space-y-2">
-              <h3 className="text-xs font-black text-ink">
-                {isHi ? 'सबसे ज़्यादा बाकी वाले' : 'Top Due Accounts'}
-              </h3>
-              {topDebtors.map((c, idx) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => onSelectCustomer?.(c)}
-                  className="w-full p-2.5 rounded-2xl lg-input flex items-center justify-between gap-2 text-left active:scale-[0.99]"
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-5 h-5 rounded-full lg-pill text-[10px] font-black text-ink-muted flex items-center justify-center shrink-0">
-                      {idx + 1}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-xs font-extrabold text-ink truncate">{c.name}</div>
-                      <div className="text-[10px] text-ink-muted truncate">{c.village}</div>
+            <section className="space-y-2">
+              <div className="px-1.5">
+                <span className="lg-eyebrow">
+                  {isHi ? 'सबसे ज़्यादा बाकी वाले' : 'Top Due Accounts'}
+                </span>
+              </div>
+              <div className="lg-surface rounded-[24px] overflow-hidden">
+                {topDebtors.map((c, idx) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => onSelectCustomer?.(c)}
+                    className="lg-list-row w-full px-4 py-3 flex items-center justify-between gap-2.5 text-left press-card"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-6 h-6 rounded-full lg-subtile text-[10px] font-extrabold text-ink-secondary flex items-center justify-center shrink-0 tabular-nums">
+                        {idx + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-[13px] font-bold text-ink truncate">{c.name}</div>
+                        <div className="text-[10.5px] text-ink-muted truncate">{c.village}</div>
+                      </div>
                     </div>
-                  </div>
-                  <span className={`text-xs font-black text-rose-600 tabular-nums shrink-0 ${blurClass}`}>
-                    {formatCurrency(c.balance)}
-                  </span>
-                </button>
-              ))}
-            </div>
+                    <span className={`text-[13px] font-extrabold text-rose-600 dark:text-rose-400 tabular-nums shrink-0 ${blurClass}`}>
+                      {formatCurrency(c.balance)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
           )}
 
           {/* Area / Village Breakdown */}
           {areaBreakdown.list.length > 0 && (
-            <div className="lg-surface rounded-[1.75rem] p-4 space-y-2.5">
-              <h3 className="text-xs font-black text-ink flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-blue-600" />
+            <section className="lg-surface rounded-[24px] p-4 space-y-3">
+              <h3 className="text-[13px] font-bold text-ink flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
                 <span>{isHi ? 'गाँव / एरिया के हिसाब से बाकी' : 'Dues by Area'}</span>
               </h3>
               {areaBreakdown.list.map((area) => (
-                <div key={area.name} className="space-y-1">
-                  <div className="flex justify-between text-[11px] font-bold tabular-nums">
+                <div key={area.name} className="space-y-1.5">
+                  <div className="flex justify-between text-[11px] font-semibold tabular-nums">
                     <span className="text-ink-secondary">{area.name}</span>
-                    <span className={`text-ink ${blurClass}`}>{formatCurrency(area.amount)}</span>
+                    <span className={`font-bold text-ink ${blurClass}`}>{formatCurrency(area.amount)}</span>
                   </div>
-                  <div className="h-2 rounded-full bg-slate-500/15 overflow-hidden">
+                  <div className="h-2 rounded-full bg-slate-500/14 dark:bg-white/10 overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500"
+                      className="h-full rounded-full bg-gradient-to-r from-blue-500 to-sky-400"
                       style={{ width: `${(area.amount / areaBreakdown.maxAmt) * 100}%` }}
                     />
                   </div>
                 </div>
               ))}
-            </div>
+            </section>
           )}
 
           {/* Export Buttons */}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
               onClick={() => handleExport('accounts')}
-              className="py-2.5 rounded-2xl lg-pill text-ink font-extrabold text-xs flex items-center justify-center gap-1.5 active:scale-95"
+              className="py-3 rounded-[18px] lg-pill text-ink font-bold text-xs flex items-center justify-center gap-1.5 press-btn"
             >
-              <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+              <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
               <span>{isHi ? 'खाता CSV' : 'Accounts CSV'}</span>
             </button>
             <button
               type="button"
               onClick={() => handleExport('ledger')}
-              className="py-2.5 rounded-2xl lg-pill text-ink font-extrabold text-xs flex items-center justify-center gap-1.5 active:scale-95"
+              className="py-3 rounded-[18px] lg-pill text-ink font-bold text-xs flex items-center justify-center gap-1.5 press-btn"
             >
-              <FileSpreadsheet className="w-4 h-4 text-indigo-600" />
+              <FileSpreadsheet className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
               <span>{isHi ? 'लेजर CSV' : 'Ledger CSV'}</span>
             </button>
           </div>

@@ -171,13 +171,13 @@ export const CustomerCard = React.memo(({
   };
 
   return (
-    <div className="list-item-contain mb-3 relative rounded-3xl overflow-hidden">
+    <div className="list-item-contain mb-3 relative rounded-[24px] overflow-hidden">
       {/* Swipe Reveal Background Layer */}
       <div className="absolute inset-0 flex items-center justify-between px-5 pointer-events-none">
         <div
           ref={rightHintRef}
           style={{ opacity: 0 }}
-          className="flex items-center gap-1.5 text-emerald-600 font-extrabold text-xs transition-opacity duration-100"
+          className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-bold text-xs transition-opacity duration-100"
         >
           <ArrowDownLeft className="w-5 h-5" />
           <span>{t.receivePayment}</span>
@@ -185,14 +185,14 @@ export const CustomerCard = React.memo(({
         <div
           ref={leftHintRef}
           style={{ opacity: 0 }}
-          className="flex items-center gap-1.5 text-rose-600 font-extrabold text-xs transition-opacity duration-100"
+          className="flex items-center gap-1.5 text-rose-600 dark:text-rose-400 font-bold text-xs transition-opacity duration-100"
         >
           <span>{t.giveCredit}</span>
           <ArrowUpRight className="w-5 h-5" />
         </div>
       </div>
 
-      {/* Main Swipeable Glass Card */}
+      {/* Main Swipeable Liquid Glass Card */}
       <div
         ref={cardRef}
         onPointerDown={handlePointerDown}
@@ -200,8 +200,8 @@ export const CustomerCard = React.memo(({
         onPointerUp={(e) => handlePointerEnd(e, false)}
         onPointerCancel={(e) => handlePointerEnd(e, true)}
         style={{ touchAction: 'pan-y', willChange: 'transform' }}
-        className={`lg-surface rounded-3xl p-4 relative press-card ${
-          isOverLimit ? 'border-rose-500/35' : isOverdue ? 'border-amber-500/35' : ''
+        className={`lg-surface rounded-[24px] p-4 relative press-card ${
+          isOverLimit ? '!border-rose-500/40' : isOverdue ? '!border-amber-500/40' : ''
         }`}
       >
         <div
@@ -210,7 +210,7 @@ export const CustomerCard = React.memo(({
             triggerHaptic('light');
             onSelectCustomer(customer);
           }}
-          className="flex items-start justify-between gap-2 cursor-pointer"
+          className="flex items-start justify-between gap-2.5 cursor-pointer"
         >
           <div className="flex items-start gap-3 min-w-0">
             {/* Avatar */}
@@ -220,16 +220,16 @@ export const CustomerCard = React.memo(({
                   src={customer.photo}
                   alt={customer.name}
                   loading="lazy"
-                  className="w-12 h-12 rounded-2xl object-cover border border-white/80 shadow-sm"
+                  className="w-11 h-11 rounded-[15px] object-cover border border-white/80 dark:border-white/25 shadow-sm"
                 />
               ) : (
                 <div
-                  className={`w-12 h-12 rounded-2xl flex items-center justify-center font-black text-lg text-white shadow-sm ${
+                  className={`w-11 h-11 rounded-[15px] flex items-center justify-center font-extrabold text-[17px] text-white ${
                     isSettled
-                      ? 'bg-gradient-to-tr from-emerald-500 to-teal-500'
+                      ? 'lg-pill-emerald'
                       : isSupplier
-                      ? 'bg-gradient-to-tr from-violet-600 to-purple-600'
-                      : 'bg-gradient-to-tr from-blue-600 to-indigo-600'
+                      ? 'lg-pill-violet'
+                      : 'lg-pill-brand'
                   }`}
                 >
                   {customer.name.charAt(0)}
@@ -237,24 +237,24 @@ export const CustomerCard = React.memo(({
               )}
               {isOverLimit && (
                 <span className="absolute -top-1 -right-1 w-4.5 h-4.5 rounded-full bg-rose-500 text-white flex items-center justify-center shadow border border-white">
-                  <AlertCircle className="w-3 h-3" />
+                  <AlertCircle className="w-2.5 h-2.5" />
                 </span>
               )}
             </div>
 
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <h4 className="font-extrabold text-ink text-[15px] leading-tight truncate">
+                <h4 className="font-bold text-ink text-[14.5px] leading-tight truncate">
                   {customer.name}
                 </h4>
                 {customer.nickname && (
-                  <span className="px-1.5 py-0.5 rounded-md bg-indigo-500/12 text-indigo-600 text-[10px] font-bold">
+                  <span className="px-1.5 py-0.5 rounded-full bg-indigo-500/12 text-indigo-600 dark:text-indigo-300 text-[9.5px] font-bold">
                     {customer.nickname}
                   </span>
                 )}
               </div>
 
-              <div className="flex items-center gap-1.5 text-[11px] text-ink-muted mt-1 flex-wrap">
+              <div className="flex items-center gap-1.5 text-[11px] text-ink-muted mt-0.5 flex-wrap">
                 <span className="inline-flex items-center gap-0.5">
                   <MapPin className="w-3 h-3" />
                   {customer.village}
@@ -264,32 +264,34 @@ export const CustomerCard = React.memo(({
               </div>
 
               {/* Badges Row */}
-              <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
-                {isOverLimit && (
-                  <span className="px-1.5 py-0.5 rounded-md bg-rose-500/15 text-rose-600 text-[9px] font-extrabold">
-                    {t.overLimitLabel}
-                  </span>
-                )}
-                {isOverdue && (
-                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-600 text-[9px] font-extrabold">
-                    <Calendar className="w-2.5 h-2.5" />
-                    {daysPast === 0
-                      ? isHi ? 'आज देय' : 'Due today'
-                      : isHi ? `${daysPast} दिन लेट` : `${daysPast}d late`}
-                  </span>
-                )}
-                {!isOverdue && customer.promiseDate && !isSettled && (
-                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md lg-pill text-ink-muted text-[9px] font-bold tabular-nums">
-                    <Calendar className="w-2.5 h-2.5" />
-                    {formatDate(customer.promiseDate)}
-                  </span>
-                )}
-                {customer.lastRemindedAt && !isSettled && (
-                  <span className="text-[9px] font-semibold text-emerald-600">
-                    ✓ {isHi ? 'याद दिलाया:' : 'Reminded'} {formatRelativeDate(customer.lastRemindedAt)}
-                  </span>
-                )}
-              </div>
+              {(isOverLimit || isOverdue || (!isOverdue && customer.promiseDate && !isSettled) || (customer.lastRemindedAt && !isSettled)) && (
+                <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
+                  {isOverLimit && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-rose-500/14 text-rose-600 dark:text-rose-300 text-[9px] font-bold">
+                      {t.overLimitLabel}
+                    </span>
+                  )}
+                  {isOverdue && (
+                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 text-[9px] font-bold">
+                      <Calendar className="w-2.5 h-2.5" />
+                      {daysPast === 0
+                        ? isHi ? 'आज देय' : 'Due today'
+                        : isHi ? `${daysPast} दिन लेट` : `${daysPast}d late`}
+                    </span>
+                  )}
+                  {!isOverdue && customer.promiseDate && !isSettled && (
+                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full lg-subtile text-ink-muted text-[9px] font-semibold tabular-nums">
+                      <Calendar className="w-2.5 h-2.5" />
+                      {formatDate(customer.promiseDate)}
+                    </span>
+                  )}
+                  {customer.lastRemindedAt && !isSettled && (
+                    <span className="text-[9px] font-semibold text-emerald-600 dark:text-emerald-400">
+                      ✓ {isHi ? 'याद दिलाया:' : 'Reminded'} {formatRelativeDate(customer.lastRemindedAt)}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -311,35 +313,35 @@ export const CustomerCard = React.memo(({
               />
             </button>
             <span
-              className={`text-[15px] font-black tabular-nums ${
+              className={`text-[15.5px] font-extrabold tabular-nums tracking-[-0.02em] ${
                 isSettled
-                  ? 'text-emerald-600'
+                  ? 'text-emerald-600 dark:text-emerald-400'
                   : isSupplier
-                  ? 'text-violet-600'
-                  : 'text-rose-600'
+                  ? 'text-violet-600 dark:text-violet-400'
+                  : 'text-rose-600 dark:text-rose-400'
               } ${blurClass}`}
             >
               {formatCurrency(customer.balance)}
             </span>
-            <p className="text-[9px] font-bold text-ink-muted uppercase mt-0.5">
+            <p className="text-[9px] font-bold text-ink-muted uppercase tracking-wide mt-0.5">
               {isSettled ? t.paidInFull : isSupplier ? (isHi ? 'देना है' : 'To pay') : t.totalBalance}
             </p>
           </div>
         </div>
 
-        {/* Credit Limit Progress Bar */}
+        {/* Slim Credit Limit Progress Bar */}
         {!isSettled && limit > 0 && (
-          <div className="mt-2.5">
-            <div className="h-1.5 rounded-full bg-slate-500/15 overflow-hidden">
+          <div className="mt-3">
+            <div className="h-1.5 rounded-full bg-slate-500/14 dark:bg-white/10 overflow-hidden">
               <div
                 className={`h-full rounded-full transition-all duration-300 ${
                   usagePct >= 100
-                    ? 'bg-gradient-to-r from-rose-500 to-red-600'
+                    ? 'bg-gradient-to-r from-rose-500 to-red-500'
                     : usagePct >= 75
                     ? 'bg-gradient-to-r from-amber-400 to-orange-500'
                     : isSupplier
-                    ? 'bg-gradient-to-r from-violet-500 to-purple-500'
-                    : 'bg-gradient-to-r from-blue-500 to-indigo-500'
+                    ? 'bg-gradient-to-r from-violet-500 to-purple-400'
+                    : 'bg-gradient-to-r from-blue-500 to-sky-400'
                 }`}
                 style={{ width: `${usagePct}%` }}
               />
@@ -347,7 +349,7 @@ export const CustomerCard = React.memo(({
           </div>
         )}
 
-        {/* Quick Actions Row */}
+        {/* Clean Frosted Action Row */}
         <div className="grid grid-cols-4 gap-1.5 mt-3 pt-2.5 border-t border-glass">
           <button
             type="button"
@@ -358,7 +360,7 @@ export const CustomerCard = React.memo(({
               sendWhatsAppReminder({ customer, shop, mode: 'polite', lang });
             }}
             disabled={isSettled}
-            className="flex items-center justify-center gap-1 py-2 rounded-xl bg-emerald-500/12 text-emerald-600 text-[10px] font-extrabold border border-emerald-500/20 press-btn disabled:opacity-35"
+            className="flex items-center justify-center gap-1 py-2 rounded-[13px] bg-emerald-500/12 text-emerald-600 dark:text-emerald-300 text-[10.5px] font-bold border border-emerald-500/20 press-btn disabled:opacity-35"
           >
             <MessageCircle className="w-3.5 h-3.5" />
             <span>WA</span>
@@ -372,7 +374,7 @@ export const CustomerCard = React.memo(({
               dialPhone(customer.phone);
             }}
             disabled={!customer.phone}
-            className="flex items-center justify-center gap-1 py-2 rounded-xl bg-sky-500/12 text-sky-600 text-[10px] font-extrabold border border-sky-500/20 press-btn disabled:opacity-35"
+            className="flex items-center justify-center gap-1 py-2 rounded-[13px] bg-sky-500/12 text-sky-600 dark:text-sky-300 text-[10.5px] font-bold border border-sky-500/20 press-btn disabled:opacity-35"
           >
             <Phone className="w-3.5 h-3.5" />
             <span>{t.callNow}</span>
@@ -385,7 +387,7 @@ export const CustomerCard = React.memo(({
               triggerHaptic('selection');
               onOpenReceipt(customer);
             }}
-            className="flex items-center justify-center gap-1 py-2 rounded-xl bg-indigo-500/12 text-indigo-600 text-[10px] font-extrabold border border-indigo-500/20 press-btn"
+            className="flex items-center justify-center gap-1 py-2 rounded-[13px] bg-indigo-500/12 text-indigo-600 dark:text-indigo-300 text-[10.5px] font-bold border border-indigo-500/20 press-btn"
           >
             <FileText className="w-3.5 h-3.5" />
             <span>{isHi ? 'बिल' : 'Bill'}</span>
@@ -398,7 +400,7 @@ export const CustomerCard = React.memo(({
               triggerHaptic('medium');
               onQuickEntry?.('liya', customer.id);
             }}
-            className="flex items-center justify-center gap-1 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-[10px] font-extrabold shadow-sm press-btn"
+            className="flex items-center justify-center gap-1 py-2 rounded-[13px] lg-pill-brand text-white text-[10.5px] font-bold press-btn"
           >
             <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
             <span>{isHi ? 'एंट्री' : 'Entry'}</span>

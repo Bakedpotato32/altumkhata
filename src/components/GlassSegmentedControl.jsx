@@ -21,17 +21,16 @@ export const GlassSegmentedControl = ({
   const activeOpt = options[activeIndex];
 
   return (
-    <div className={`lg-pill rounded-2xl p-1 relative ${className}`}>
+    <div className={`lg-pill rounded-[18px] p-1 relative ${className}`}>
       <div
         className="relative grid items-center"
         style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
       >
-        {/* Sliding glass pill indicator */}
+        {/* Sliding translucent glass lens indicator (clean, no top white stripe) */}
         <div
           aria-hidden="true"
-          className={`lg-seg-pill absolute top-0 bottom-0 left-0 rounded-xl shadow-md pointer-events-none z-0 ${
-            activeOpt?.activeBgClass ||
-            'bg-gradient-to-r from-blue-600 to-indigo-600 shadow-blue-500/25'
+          className={`lg-seg-pill absolute top-0 bottom-0 left-0 rounded-[13px] pointer-events-none z-0 overflow-hidden ${
+            activeOpt?.activeBgClass?.replace(/\blg-tint-/g, 'lg-pill-') || 'lg-pill-brand'
           }`}
           style={{
             width: `${100 / count}%`,
@@ -52,7 +51,7 @@ export const GlassSegmentedControl = ({
                   onChange(opt.value);
                 }
               }}
-              className={`relative z-10 px-2 ${paddingClass} rounded-xl font-extrabold transition-colors duration-150 flex items-center justify-center gap-1.5 whitespace-nowrap press-btn ${
+              className={`relative z-10 px-2 ${paddingClass} rounded-[13px] font-bold transition-colors duration-150 flex items-center justify-center gap-1.5 whitespace-nowrap press-btn ${
                 isActive ? opt.activeTextClass || 'text-white' : 'text-ink-secondary'
               }`}
             >

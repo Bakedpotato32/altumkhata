@@ -2,8 +2,8 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Clock,
-  TrendingUp,
-  TrendingDown,
+  ArrowUpRight,
+  ArrowDownLeft,
   MessageCircle,
   Calendar,
   BellRing,
@@ -18,8 +18,8 @@ import { useLanguage, parseLocalDate, formatLocalYMD } from '../context/Language
 import { useTheme } from '../context/ThemeContext';
 
 /**
- * Clean, distraction-free Home Dashboard:
- * Zero duplicated nav buttons (Khata/Reports/Settings live only in the floating dock).
+ * Calm, spacious iOS 26 Liquid Glass Home Dashboard.
+ * Inset grouped transparent glass lists • Refined typography • Zero visual noise.
  */
 export const HomeView = ({
   shop,
@@ -50,7 +50,6 @@ export const HomeView = ({
     return map;
   }, [accountsForLookup, customers]);
 
-  // Overdue / Over-limit follow-ups
   const attentionList = useMemo(() => {
     const todayYmd = formatLocalYMD(new Date());
     return customers
@@ -71,7 +70,6 @@ export const HomeView = ({
       .sort((a, b) => (b.daysPast ?? -999) - (a.daysPast ?? -999) || b.balance - a.balance);
   }, [customers]);
 
-  // 7-day cashflow mini chart (pure SVG)
   const sparkData = useMemo(() => {
     const days = [];
     for (let i = 6; i >= 0; i--) {
@@ -93,8 +91,7 @@ export const HomeView = ({
     transactions.forEach((tx) => {
       const txDate = new Date(tx.date);
       if (Number.isNaN(txDate.getTime())) return;
-      const key = txDate.toDateString();
-      const idx = idxMap[key];
+      const idx = idxMap[txDate.toDateString()];
       if (idx === undefined) return;
       if (tx.type === 'diya') days[idx].given += Number(tx.amount) || 0;
       else days[idx].got += Number(tx.amount) || 0;
@@ -127,7 +124,7 @@ export const HomeView = ({
 
   return (
     <div className="space-y-4 pb-2">
-      {/* Focused Hero Glass Deck */}
+      {/* Translucent Jewel Glass Hero Deck */}
       <HeroMetricCard
         totalReceivables={totalReceivables}
         totalPayables={totalPayables}
@@ -136,10 +133,10 @@ export const HomeView = ({
         activeCount={dueCount}
       />
 
-      {/* Primary Action Cards (Coral-Rose Credit / Emerald Payment) */}
+      {/* Primary Action Tiles */}
       <ActionCards onOpenTransaction={onOpenTransaction} />
 
-      {/* Smart Reminders Hub Banner (only when someone owes money) */}
+      {/* Smart Reminders Hub Banner */}
       {dueCount > 0 && (
         <button
           type="button"
@@ -147,18 +144,20 @@ export const HomeView = ({
             triggerHaptic('selection');
             onOpenReminders?.();
           }}
-          className="anim-rise anim-delay-2 w-full lg-surface rounded-2xl p-3.5 flex items-center justify-between gap-3 text-left press-card"
+          className="anim-rise anim-delay-2 w-full lg-surface rounded-[22px] p-3.5 flex items-center justify-between gap-3 text-left press-card"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-              attentionList.length > 0
-                ? 'bg-amber-500/15 text-amber-600'
-                : 'bg-emerald-500/15 text-emerald-600'
-            }`}>
-              <BellRing className="w-5 h-5" />
+            <div
+              className={`w-10 h-10 rounded-[14px] flex items-center justify-center shrink-0 border ${
+                attentionList.length > 0
+                  ? 'bg-amber-500/15 border-amber-500/25 text-amber-600 dark:text-amber-300'
+                  : 'bg-emerald-500/15 border-emerald-500/25 text-emerald-600 dark:text-emerald-300'
+              }`}
+            >
+              <BellRing className="w-[18px] h-[18px]" />
             </div>
             <div className="min-w-0">
-              <div className="text-xs font-black text-ink truncate">
+              <div className="text-[13px] font-bold text-ink truncate">
                 {isHi ? 'रिमाइंडर हब' : 'Reminders Hub'}
               </div>
               <div className="text-[11px] font-medium text-ink-muted truncate tabular-nums">
@@ -168,71 +167,113 @@ export const HomeView = ({
                     : `${attentionList.length} urgent follow-ups`
                   : isHi
                   ? `${dueCount} बाकीदारों को एक टैप में याद दिलाएं`
-                  : `Send reminders to ${dueCount} due accounts`}
+                  : `Remind ${dueCount} due accounts in one tap`}
               </div>
             </div>
           </div>
-          <ChevronRight className="w-4 h-4 text-ink-muted shrink-0" />
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span
+              className={`min-w-[22px] h-[22px] px-1.5 rounded-full text-[10px] font-extrabold flex items-center justify-center tabular-nums ${
+                attentionList.length > 0
+                  ? 'bg-amber-500/18 text-amber-600 dark:text-amber-300'
+                  : 'bg-emerald-500/16 text-emerald-600 dark:text-emerald-300'
+              }`}
+            >
+              {attentionList.length > 0 ? attentionList.length : dueCount}
+            </span>
+            <ChevronRight className="w-4 h-4 text-ink-muted" />
+          </div>
         </button>
       )}
 
-      {/* Compact 7-Day Cashflow Visual */}
+      {/* 7-Day Cashflow Glass Chart */}
       {transactions.length > 0 && (
-        <div className="anim-rise anim-delay-2 lg-surface rounded-[1.75rem] p-4">
-          <div className="flex items-center justify-between mb-3">
-            <h4 className="text-xs font-black text-ink">
-              {isHi ? 'पिछले 7 दिन' : 'Last 7 Days'}
-            </h4>
-            <p className={`text-[10px] font-semibold text-ink-muted tabular-nums ${blurClass}`}>
-              <span className="text-emerald-600 font-bold">+{formatCurrency(sparkData.weekGot)}</span>
-              {' • '}
-              <span className="text-rose-600 font-bold">-{formatCurrency(sparkData.weekGiven)}</span>
-            </p>
-          </div>
-
-          <div className="flex items-end justify-between gap-2 h-20 px-1">
-            {sparkData.days.map((day, idx) => {
-              const gotPct = Math.max(day.got > 0 ? 10 : 3, (day.got / sparkData.maxVal) * 100);
-              const givenPct = Math.max(day.given > 0 ? 10 : 3, (day.given / sparkData.maxVal) * 100);
-              return (
-                <div key={day.key} className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
-                  <div className="flex items-end gap-1 h-14 w-full justify-center">
-                    <div
-                      style={{ height: `${givenPct}%`, animationDelay: `${idx * 35}ms` }}
-                      className={`anim-grow-y w-2.5 rounded-t-full ${
-                        day.given > 0
-                          ? 'bg-gradient-to-t from-rose-500 to-pink-400'
-                          : 'bg-slate-400/20'
-                      }`}
-                    />
-                    <div
-                      style={{ height: `${gotPct}%`, animationDelay: `${idx * 35 + 45}ms` }}
-                      className={`anim-grow-y w-2.5 rounded-t-full ${
-                        day.got > 0
-                          ? 'bg-gradient-to-t from-emerald-500 to-teal-300'
-                          : 'bg-slate-400/20'
-                      }`}
-                    />
-                  </div>
-                  <span className="text-[10px] font-bold text-ink-muted">{day.label}</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Urgent Follow-Ups */}
-      {attentionList.length > 0 && (
-        <div className="anim-rise anim-delay-3 space-y-2">
-          <div className="flex items-center justify-between px-1">
-            <span className="text-xs font-extrabold text-rose-600 flex items-center gap-1.5">
-              <AlertTriangle className="w-3.5 h-3.5" />
-              <span>{t.overdueAlertsTitle}</span>
+        <section className="anim-rise anim-delay-2 lg-surface rounded-[24px] p-4">
+          <div className="flex items-center justify-between gap-2 mb-3.5">
+            <div>
+              <h4 className="text-[13px] font-bold text-ink leading-tight">
+                {isHi ? 'पिछले 7 दिन' : 'Last 7 Days'}
+              </h4>
+              <div className="flex items-center gap-3 mt-1 text-[10px] font-semibold text-ink-muted tabular-nums">
+                <span className={`inline-flex items-center gap-1 ${blurClass}`}>
+                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                  <span className="text-rose-600 dark:text-rose-400 font-bold">
+                    {formatCurrency(sparkData.weekGiven)}
+                  </span>
+                </span>
+                <span className={`inline-flex items-center gap-1 ${blurClass}`}>
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  <span className="text-emerald-600 dark:text-emerald-400 font-bold">
+                    {formatCurrency(sparkData.weekGot)}
+                  </span>
+                </span>
+              </div>
+            </div>
+            <span className="lg-eyebrow px-2 py-1 rounded-full lg-subtile">
+              {isHi ? '7 दिन' : '7D'}
             </span>
           </div>
 
-          <div className="space-y-2">
+          <div className="relative h-[86px] pt-1">
+            {/* Subtle horizontal reference gridlines */}
+            <div
+              className="absolute inset-x-0 top-1 bottom-6 flex flex-col justify-between pointer-events-none"
+              aria-hidden="true"
+            >
+              <div className="border-t border-dashed border-[color:var(--lg-gridline)]" />
+              <div className="border-t border-dashed border-[color:var(--lg-gridline)]" />
+              <div className="border-t border-[color:var(--lg-divider)]" />
+            </div>
+
+            <div className="relative flex items-end justify-between gap-2 h-full px-1">
+              {sparkData.days.map((day, idx) => {
+                const gotPct = Math.max(day.got > 0 ? 12 : 4, (day.got / sparkData.maxVal) * 100);
+                const givenPct = Math.max(day.given > 0 ? 12 : 4, (day.given / sparkData.maxVal) * 100);
+                return (
+                  <div key={day.key} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
+                    <div className="flex items-end gap-1 h-[58px] w-full justify-center">
+                      <div
+                        style={{ height: `${givenPct}%`, animationDelay: `${idx * 30}ms` }}
+                        className={`anim-grow-y w-2 rounded-full ${
+                          day.given > 0
+                            ? 'bg-gradient-to-t from-rose-500/90 to-pink-400/90 shadow-[0_2px_8px_rgba(244,63,94,0.3)]'
+                            : 'bg-slate-400/20 dark:bg-white/10'
+                        }`}
+                      />
+                      <div
+                        style={{ height: `${gotPct}%`, animationDelay: `${idx * 30 + 40}ms` }}
+                        className={`anim-grow-y w-2 rounded-full ${
+                          day.got > 0
+                            ? 'bg-gradient-to-t from-emerald-500/90 to-teal-300/90 shadow-[0_2px_8px_rgba(16,185,129,0.3)]'
+                            : 'bg-slate-400/20 dark:bg-white/10'
+                        }`}
+                      />
+                    </div>
+                    <span className="text-[10px] font-semibold text-ink-muted leading-none">
+                      {day.label}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Urgent Follow-Ups — Clean Inset Grouped Glass Card */}
+      {attentionList.length > 0 && (
+        <section className="anim-rise anim-delay-3 space-y-2">
+          <div className="flex items-center justify-between px-1.5">
+            <span className="lg-eyebrow !text-rose-600 dark:!text-rose-400 flex items-center gap-1.5">
+              <AlertTriangle className="w-3.5 h-3.5" />
+              <span>{t.overdueAlertsTitle}</span>
+            </span>
+            <span className="text-[10px] font-bold text-ink-muted tabular-nums">
+              {Math.min(3, attentionList.length)} / {attentionList.length}
+            </span>
+          </div>
+
+          <div className="lg-surface rounded-[24px] overflow-hidden">
             {attentionList.slice(0, 3).map((c) => (
               <div
                 key={c.id}
@@ -240,36 +281,41 @@ export const HomeView = ({
                   triggerHaptic('light');
                   onSelectCustomer(c);
                 }}
-                className="lg-surface rounded-2xl p-3 flex items-center justify-between gap-2 border-l-4 border-l-rose-500 cursor-pointer press-card"
+                className="lg-list-row p-3.5 flex items-center justify-between gap-2.5 cursor-pointer press-card"
               >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-extrabold text-xs text-ink truncate">{c.name}</span>
-                    {c.nickname && (
-                      <span className="text-[10px] font-bold text-indigo-600 truncate">
-                        ({c.nickname})
-                      </span>
-                    )}
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <div className="w-9 h-9 rounded-[12px] bg-rose-500/14 border border-rose-500/22 text-rose-600 dark:text-rose-300 font-extrabold text-sm flex items-center justify-center shrink-0">
+                    {c.name.charAt(0)}
                   </div>
-                  <div className="flex items-center gap-1.5 flex-wrap mt-1">
-                    {c.isOverLimit && (
-                      <span className="px-1.5 py-0.5 rounded-md bg-rose-500/12 text-rose-600 text-[9px] font-extrabold">
-                        {t.overLimitLabel}
-                      </span>
-                    )}
-                    {c.daysPast !== null && c.daysPast >= 0 && (
-                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-600 text-[9px] font-extrabold">
-                        <Calendar className="w-2.5 h-2.5" />
-                        {c.daysPast === 0
-                          ? isHi ? 'आज देय' : 'Due today'
-                          : isHi ? `${c.daysPast} दिन लेट` : `${c.daysPast}d late`}
-                      </span>
-                    )}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-bold text-[13px] text-ink truncate">{c.name}</span>
+                      {c.nickname && (
+                        <span className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-300 truncate">
+                          ({c.nickname})
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                      {c.isOverLimit && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-rose-500/14 text-rose-600 dark:text-rose-300 text-[9px] font-bold">
+                          {t.overLimitLabel}
+                        </span>
+                      )}
+                      {c.daysPast !== null && c.daysPast >= 0 && (
+                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 text-[9px] font-bold">
+                          <Calendar className="w-2.5 h-2.5" />
+                          {c.daysPast === 0
+                            ? isHi ? 'आज देय' : 'Due today'
+                            : isHi ? `${c.daysPast} दिन लेट` : `${c.daysPast}d late`}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className={`text-xs font-black text-rose-600 tabular-nums ${blurClass}`}>
+                  <span className={`text-[13px] font-extrabold text-rose-600 dark:text-rose-400 tabular-nums ${blurClass}`}>
                     {formatCurrency(c.balance)}
                   </span>
                   <button
@@ -280,22 +326,22 @@ export const HomeView = ({
                       onMarkReminded?.(c.id);
                       sendWhatsAppReminder({ customer: c, shop, mode: 'polite', lang });
                     }}
-                    className="px-2.5 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-600 font-extrabold text-[10px] border border-emerald-500/25 flex items-center gap-1 press-btn"
+                    className="w-8 h-8 rounded-full bg-emerald-500/16 text-emerald-600 dark:text-emerald-300 border border-emerald-500/26 flex items-center justify-center press-btn"
+                    aria-label={t.reminderLabel}
                   >
-                    <MessageCircle className="w-3 h-3" />
-                    <span>{t.reminderLabel}</span>
+                    <MessageCircle className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
             ))}
           </div>
-        </div>
+        </section>
       )}
 
-      {/* Filterable Recent Activity Feed */}
-      <div className="space-y-2.5">
-        <div className="flex items-center justify-between px-1">
-          <span className="text-xs font-extrabold text-ink-secondary flex items-center gap-1.5">
+      {/* Filterable Recent Activity — Single Inset Grouped Glass Ledger */}
+      <section className="space-y-2.5">
+        <div className="flex items-center justify-between px-1.5">
+          <span className="lg-eyebrow flex items-center gap-1.5">
             <Clock className="w-3.5 h-3.5" />
             <span>{t.recentTransactions}</span>
           </span>
@@ -314,22 +360,22 @@ export const HomeView = ({
             {
               value: 'diya',
               label: t.giveCredit,
-              activeBgClass: 'bg-gradient-to-r from-rose-500 to-pink-600 shadow-rose-500/25'
+              activeBgClass: 'lg-tint-rose'
             },
             {
               value: 'liya',
               label: t.receivePayment,
-              activeBgClass: 'bg-gradient-to-r from-emerald-500 to-teal-600 shadow-emerald-500/25'
+              activeBgClass: 'lg-tint-emerald'
             }
           ]}
         />
 
         {filteredFeed.length === 0 ? (
-          <div className="lg-surface rounded-2xl p-6 text-center text-ink-muted text-xs font-semibold">
+          <div className="lg-surface rounded-[24px] p-7 text-center text-ink-muted text-xs font-semibold">
             {t.noTransactions}
           </div>
         ) : (
-          <div className="space-y-1.5">
+          <div className="lg-surface rounded-[24px] overflow-hidden">
             {filteredFeed.map((tx) => {
               const cust = custMap[tx.customerId];
               const isDiya = tx.type === 'diya';
@@ -338,30 +384,34 @@ export const HomeView = ({
                 <div
                   key={tx.id}
                   onClick={() => cust && onSelectCustomer(cust)}
-                  className="lg-surface rounded-2xl p-3 flex items-center justify-between gap-2 cursor-pointer press-card"
+                  className="lg-list-row p-3.5 flex items-center justify-between gap-2.5 cursor-pointer press-card"
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex items-center gap-3 min-w-0">
                     <div
-                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                      className={`w-9 h-9 rounded-[12px] flex items-center justify-center shrink-0 border ${
                         isDiya
-                          ? 'bg-rose-500/12 text-rose-600'
-                          : 'bg-emerald-500/12 text-emerald-600'
+                          ? 'bg-rose-500/12 border-rose-500/20 text-rose-600 dark:text-rose-400'
+                          : 'bg-emerald-500/12 border-emerald-500/20 text-emerald-600 dark:text-emerald-400'
                       }`}
                     >
-                      {isDiya ? <TrendingDown className="w-4 h-4" /> : <TrendingUp className="w-4 h-4" />}
+                      {isDiya ? (
+                        <ArrowUpRight className="w-4 h-4 stroke-[2.3]" />
+                      ) : (
+                        <ArrowDownLeft className="w-4 h-4 stroke-[2.3]" />
+                      )}
                     </div>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1">
-                        <span className="font-extrabold text-xs text-ink truncate">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-bold text-[13px] text-ink truncate">
                           {cust?.name || (isHi ? 'अज्ञात' : 'Unknown')}
                         </span>
                         {modeChip && (
-                          <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/12 text-emerald-600 text-[9px] font-extrabold shrink-0">
+                          <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/12 text-emerald-600 dark:text-emerald-300 text-[9px] font-bold shrink-0">
                             {modeChip}
                           </span>
                         )}
                       </div>
-                      <span className="text-[10px] text-ink-muted truncate block">
+                      <span className="text-[11px] text-ink-muted truncate block">
                         {tx.tag} {tx.note ? `• ${tx.note}` : ''}
                       </span>
                     </div>
@@ -369,13 +419,15 @@ export const HomeView = ({
 
                   <div className="text-right shrink-0">
                     <span
-                      className={`font-black text-xs tabular-nums ${
-                        isDiya ? 'text-rose-600' : 'text-emerald-600'
+                      className={`font-extrabold text-[13px] tabular-nums ${
+                        isDiya
+                          ? 'text-rose-600 dark:text-rose-400'
+                          : 'text-emerald-600 dark:text-emerald-400'
                       } ${blurClass}`}
                     >
-                      {isDiya ? '-' : '+'} {formatCurrency(tx.amount)}
+                      {isDiya ? '−' : '+'} {formatCurrency(tx.amount)}
                     </span>
-                    <span className="block text-[9px] font-semibold text-ink-muted">
+                    <span className="block text-[10px] font-medium text-ink-muted">
                       {formatRelativeDate(tx.date)}
                     </span>
                   </div>
@@ -384,7 +436,7 @@ export const HomeView = ({
             })}
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 };

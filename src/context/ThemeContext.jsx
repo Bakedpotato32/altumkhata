@@ -88,7 +88,7 @@ export const ThemeProvider = ({ children }) => {
 
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      meta.setAttribute('content', resolvedTheme === 'dark' ? '#070b14' : '#eef3fb');
+      meta.setAttribute('content', resolvedTheme === 'dark' ? '#040711' : '#d8e5ff');
     }
   }, [resolvedTheme, reduceBlur]);
 

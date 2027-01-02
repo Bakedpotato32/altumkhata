@@ -111,7 +111,7 @@ export const PinLockScreen = ({
   return (
     <div className="fixed inset-0 z-[100001] flex flex-col items-center justify-center p-6 pt-safe pb-safe">
       <div className="liquid-mesh-bg" />
-      <div className="absolute inset-0 bg-slate-950/20 dark:bg-slate-950/55 pointer-events-none" />
+      <div className="absolute inset-0 bg-slate-900/10 dark:bg-slate-950/42 pointer-events-none" />
 
       <div className="relative w-full max-w-xs flex flex-col items-center text-center">
         {onCancel && (
@@ -125,7 +125,7 @@ export const PinLockScreen = ({
           </button>
         )}
 
-        <div className="w-16 h-16 rounded-3xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-xl shadow-indigo-500/35 glass-sheen mb-4">
+        <div className="w-16 h-16 rounded-[22px] lg-tint-brand text-white flex items-center justify-center glass-sheen mb-4">
           <Lock className="w-7 h-7" />
         </div>
 

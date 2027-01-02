@@ -1,14 +1,34 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { X, MessageCircle, FileText, Image as ImageIcon, Copy, QrCode } from 'lucide-react';
+import {
+  X,
+  MessageCircle,
+  FileText,
+  Image as ImageIcon,
+  Copy,
+  QrCode,
+  ArrowUp,
+  ArrowDown,
+  CheckCircle2,
+  ArrowRight
+} from 'lucide-react';
 import QRCode from 'qrcode';
 import { GlassSheet } from './GlassSheet';
 import { GlassDialog } from './GlassDialog';
 import { GlassToggle } from './GlassToggle';
 import { useToast } from './GlassToast';
 import { RECEIPT_STYLES } from './ReceiptStylePreview';
-import { formatCurrency, getUpiUri, sendDirectWhatsAppInvoice, buildItemizedWhatsAppBill } from '../utils/whatsapp';
-import { exportReceiptImageAttachment, exportReceiptPdf, isUserCancelError } from '../utils/receiptGenerator';
+import {
+  formatCurrency,
+  getUpiUri,
+  sendDirectWhatsAppInvoice,
+  buildItemizedWhatsAppBill
+} from '../utils/whatsapp';
+import {
+  exportReceiptImageAttachment,
+  exportReceiptPdf,
+  isUserCancelError
+} from '../utils/receiptGenerator';
 import { triggerHaptic } from '../utils/haptics';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -94,7 +114,24 @@ export const ReceiptModal = ({ isOpen, onClose, customer, shop, transactions = [
     return periodLimit > 0 ? newestFirst.slice(0, periodLimit) : newestFirst;
   }, [customer, transactions, periodLimit]);
 
-  const footerNote = shop?.billFooter || (isHi ? 'धन्यवाद, फिर पधारें!' : 'Thank you for shopping with us!');
+  // Exact customer totals so the visual equation (Gave − Paid = Due) is ALWAYS mathematically accurate
+  const totals = useMemo(() => {
+    if (!customer) return { given: 0, paid: 0, due: 0 };
+    const opening = Number(customer.openingBalance) || 0;
+    const txGiven = transactions
+      .filter((tx) => tx.customerId === customer.id && tx.type === 'diya')
+      .reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
+    const txPaid = transactions
+      .filter((tx) => tx.customerId === customer.id && tx.type === 'liya')
+      .reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
+    const given = txGiven + (opening > 0 ? opening : 0);
+    const paid = txPaid + (opening < 0 ? Math.abs(opening) : 0);
+    return { given, paid, due: given - paid };
+  }, [customer, transactions]);
+
+  const isCleared = totals.due === 0;
+  const isAdvance = totals.due < 0;
+  const footerNote = shop?.billFooter || (isHi ? 'थैंक यू, फिर आना!' : 'Thank you for shopping with us!');
 
   const handleCopy = async (text, label) => {
     try {
@@ -125,7 +162,7 @@ export const ReceiptModal = ({ isOpen, onClose, customer, shop, transactions = [
       });
     } catch (err) {
       if (!isUserCancelError(err)) {
-        setErrorMessage((isHi ? 'फोटो पर्ची शेयर में समस्या: ' : 'Image share failed: ') + (err?.message || ''));
+        setErrorMessage((isHi ? 'फ़ोटो बिल शेयर में प्रॉब्लम: ' : 'Image share failed: ') + (err?.message || ''));
       }
     } finally {
       setIsExporting(false);
@@ -145,52 +182,56 @@ export const ReceiptModal = ({ isOpen, onClose, customer, shop, transactions = [
       });
     } catch (err) {
       if (!isUserCancelError(err)) {
-        setErrorMessage((isHi ? 'PDF बनाने में समस्या: ' : 'PDF failed: ') + (err?.message || ''));
+        setErrorMessage((isHi ? 'PDF बनाने में प्रॉब्लम: ' : 'PDF failed: ') + (err?.message || ''));
       }
     } finally {
       setIsExporting(false);
     }
   };
 
-  // Style palette for offscreen 800px high-res export canvas
+  // Rich colorful palette for the 800px high-res PNG/PDF export canvas
   const exportTheme = {
     glass: {
-      headerBg: 'linear-gradient(135deg, #2563eb 0%, #4f46e5 55%, #7c3aed 100%)',
+      pageBg: 'linear-gradient(155deg, #dbeafe 0%, #e0e7ff 38%, #fae8ff 72%, #d1fae5 100%)',
+      headerBg: 'linear-gradient(135deg, #1d4ed8 0%, #4f46e5 52%, #9333ea 100%)',
       headerText: '#ffffff',
-      headerSub: '#dbeafe',
-      border: '#e2e8f0',
-      pageBg: '#f8fafc',
+      headerSub: '#e0e7ff',
+      border: 'rgba(255,255,255,0.6)',
       accent: '#2563eb',
+      cardBg: 'rgba(255,255,255,0.72)',
       font: 'Plus Jakarta Sans, Noto Sans Devanagari, sans-serif',
       dashed: false
     },
     classic: {
+      pageBg: '#f8fafc',
       headerBg: '#ffffff',
       headerText: '#1e3a8a',
-      headerSub: '#64748b',
+      headerSub: '#475569',
       border: '#2563eb',
-      pageBg: '#ffffff',
       accent: '#2563eb',
+      cardBg: '#ffffff',
       font: 'Plus Jakarta Sans, Noto Sans Devanagari, sans-serif',
       dashed: false
     },
     thermal: {
-      headerBg: '#fffbeb',
+      pageBg: '#fffbeb',
+      headerBg: '#fef3c7',
       headerText: '#0f172a',
       headerSub: '#475569',
       border: '#94a3b8',
-      pageBg: '#fffbeb',
       accent: '#0f172a',
+      cardBg: '#fffef7',
       font: 'monospace',
       dashed: true
     },
     royal: {
-      headerBg: 'linear-gradient(135deg, #0f172a 0%, #312e81 55%, #5b21b6 100%)',
+      pageBg: 'linear-gradient(160deg, #eef2ff 0%, #f5f3ff 60%, #e0f2fe 100%)',
+      headerBg: 'linear-gradient(135deg, #0f172a 0%, #312e81 55%, #6d28d9 100%)',
       headerText: '#ffffff',
       headerSub: '#c7d2fe',
-      border: '#cbd5e1',
-      pageBg: '#ffffff',
+      border: '#c7d2fe',
       accent: '#4f46e5',
+      cardBg: 'rgba(255,255,255,0.88)',
       font: 'Plus Jakarta Sans, Noto Sans Devanagari, sans-serif',
       dashed: false
     }
@@ -203,15 +244,15 @@ export const ReceiptModal = ({ isOpen, onClose, customer, shop, transactions = [
         onClose={onClose}
         maxWidth="max-w-lg"
         zIndex={9994}
-        height="h-[90dvh]"
-        maxHeight="max-h-[90dvh]"
+        height="h-[92dvh]"
+        maxHeight="max-h-[92dvh]"
       >
         {customer && (
           <div className="flex flex-col flex-1 min-h-0">
-            {/* Header */}
+            {/* Sheet Header */}
             <div className="px-4 py-3 border-b border-glass flex items-center justify-between shrink-0">
               <div className="min-w-0">
-                <h3 className="font-black text-ink text-base truncate">{t.billTitle}</h3>
+                <h3 className="font-extrabold text-ink text-base truncate">{t.billTitle}</h3>
                 <p className="text-[11px] text-ink-muted truncate">
                   {customer.name} {customer.nickname ? `(${customer.nickname})` : ''} • {customer.phone || t.noPhone}
                 </p>
@@ -219,7 +260,7 @@ export const ReceiptModal = ({ isOpen, onClose, customer, shop, transactions = [
               <button
                 type="button"
                 onClick={onClose}
-                className="w-8 h-8 rounded-full lg-pill flex items-center justify-center text-ink-secondary shrink-0"
+                className="w-8 h-8 rounded-full lg-pill flex items-center justify-center text-ink-secondary shrink-0 press-btn"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -237,9 +278,9 @@ export const ReceiptModal = ({ isOpen, onClose, customer, shop, transactions = [
                       triggerHaptic('selection');
                       setStyleId(st.id);
                     }}
-                    className={`px-3 py-1.5 rounded-full text-[11px] font-extrabold whitespace-nowrap transition-all active:scale-95 ${
+                    className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap press-btn ${
                       styleId === st.id
-                        ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md'
+                        ? 'lg-pill-brand text-white'
                         : 'lg-pill text-ink-secondary'
                     }`}
                   >
@@ -248,130 +289,269 @@ export const ReceiptModal = ({ isOpen, onClose, customer, shop, transactions = [
                 ))}
               </div>
 
-              {/* Live Styled Preview */}
+              {/* LIVE COLORFUL DUMB-PROOF RECEIPT PREVIEW */}
               <div
-                className={`rounded-3xl overflow-hidden border shadow-md ${
+                className={`rounded-[26px] overflow-hidden border shadow-lg ${
                   styleId === 'thermal'
-                    ? 'bg-amber-50 text-slate-900 font-mono border-dashed border-slate-400'
+                    ? 'bg-amber-50 text-slate-900 font-mono border-dashed border-slate-400 p-3 space-y-2.5'
                     : styleId === 'classic'
-                    ? 'bg-white text-slate-900 border-blue-600/70'
+                    ? 'bg-white text-slate-900 border-blue-600/80 p-3 space-y-2.5'
                     : styleId === 'royal'
-                    ? 'bg-white text-slate-900 border-indigo-200'
-                    : 'lg-elevated border-white/70'
+                    ? 'text-slate-900 border-indigo-200 p-3 space-y-2.5'
+                    : 'border-white/45 p-3 space-y-2.5'
                 }`}
+                style={
+                  styleId === 'glass'
+                    ? {
+                        background:
+                          'linear-gradient(155deg, rgba(14,165,233,0.22) 0%, rgba(99,102,241,0.20) 38%, rgba(236,72,153,0.18) 72%, rgba(16,185,129,0.20) 100%)'
+                      }
+                    : styleId === 'royal'
+                    ? {
+                        background:
+                          'linear-gradient(160deg, #eef2ff 0%, #f5f3ff 60%, #e0f2fe 100%)'
+                      }
+                    : undefined
+                }
               >
+                {/* Header Pill */}
                 <div
-                  className={`p-4 flex items-center justify-between gap-2 ${
+                  className={`rounded-[20px] p-3.5 flex items-center justify-between gap-2.5 ${
                     styleId === 'glass'
-                      ? 'bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-600 text-white glass-sheen'
+                      ? 'lg-pill-brand text-white glass-sheen'
                       : styleId === 'royal'
                       ? 'bg-gradient-to-r from-slate-900 via-indigo-900 to-violet-900 text-white'
                       : styleId === 'thermal'
-                      ? 'border-b border-dashed border-slate-400 text-slate-900'
-                      : 'border-b-2 border-blue-600 text-blue-900'
+                      ? 'bg-amber-100/80 border border-dashed border-slate-400 text-slate-900'
+                      : 'bg-blue-50 border-2 border-blue-600 text-blue-950'
                   }`}
                 >
                   <div className="min-w-0">
-                    <div className="font-black text-sm truncate">
+                    <div className="font-extrabold text-[15px] leading-tight truncate">
                       {shop?.shopName || (isHi ? 'मेरी दुकान' : 'My Shop')}
                     </div>
-                    <div className="text-[10px] opacity-85 truncate">
-                      {customer.name} {customer.nickname ? `(${customer.nickname})` : ''}
+                    <div className="flex items-center gap-1.5 mt-1 flex-wrap text-[10px] opacity-90">
+                      <span className="px-2 py-0.5 rounded-full bg-black/15 font-bold truncate">
+                        {customer.name}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-black/12 font-semibold tabular-nums">
+                        {new Date().toLocaleDateString(isHi ? 'hi-IN' : 'en-IN', {
+                          day: '2-digit',
+                          month: 'short'
+                        })}
+                      </span>
                     </div>
                   </div>
-                  <div className="text-right shrink-0">
-                    <div className="text-[9px] font-bold uppercase opacity-80">
-                      {isHi ? 'कुल बाकी' : 'TOTAL DUE'}
+                  <div
+                    className={`px-3 py-1.5 rounded-[16px] text-right shrink-0 tabular-nums ${
+                      isCleared || isAdvance
+                        ? 'bg-emerald-500/90 text-white'
+                        : styleId === 'classic' || styleId === 'thermal'
+                        ? 'bg-rose-600 text-white'
+                        : 'bg-white/22 text-white border border-white/24'
+                    }`}
+                  >
+                    <div className="text-[8.5px] font-bold uppercase opacity-90">
+                      {isAdvance
+                        ? (isHi ? '+ एडवांस' : '+ ADVANCE')
+                        : isCleared
+                        ? (isHi ? '✓ क्लियर' : '✓ CLEAR')
+                        : (isHi ? '= बाकी' : '= DUE')}
                     </div>
-                    <div
-                      className={`text-lg font-black tabular-nums ${
-                        styleId === 'royal' ? 'text-amber-300' : ''
-                      }`}
-                    >
-                      {formatCurrency(customer.balance)}
+                    <div className="text-xl font-black leading-tight">
+                      {formatCurrency(Math.abs(totals.due))}
                     </div>
                   </div>
                 </div>
 
-                <div className="p-3.5 space-y-1.5 text-xs">
+                {/* 3 JUMBO COLOR-CODED NUMBER SUMMARY PILLS (Readable even without reading words!) */}
+                <div className="grid grid-cols-3 gap-2 tabular-nums">
+                  <div className="rounded-[18px] py-2 px-1.5 text-center bg-rose-500/16 border border-rose-500/30">
+                    <div className="inline-flex items-center justify-center gap-0.5 text-[9.5px] font-extrabold text-rose-700 dark:text-rose-200">
+                      <ArrowUp className="w-3 h-3 stroke-[3]" />
+                      <span>{isHi ? 'दिया' : 'GAVE'}</span>
+                    </div>
+                    <div className="text-[14px] font-black text-rose-700 dark:text-rose-200 mt-0.5 leading-tight">
+                      {formatCurrency(totals.given)}
+                    </div>
+                  </div>
+
+                  <div className="rounded-[18px] py-2 px-1.5 text-center bg-emerald-500/16 border border-emerald-500/30">
+                    <div className="inline-flex items-center justify-center gap-0.5 text-[9.5px] font-extrabold text-emerald-700 dark:text-emerald-200">
+                      <ArrowDown className="w-3 h-3 stroke-[3]" />
+                      <span>{isHi ? 'मिला' : 'PAID'}</span>
+                    </div>
+                    <div className="text-[14px] font-black text-emerald-700 dark:text-emerald-200 mt-0.5 leading-tight">
+                      {formatCurrency(totals.paid)}
+                    </div>
+                  </div>
+
+                  <div
+                    className={`rounded-[18px] py-2 px-1.5 text-center border ${
+                      isCleared || isAdvance
+                        ? 'bg-emerald-600 text-white border-emerald-400/40'
+                        : 'bg-blue-600/20 border-blue-500/35 text-blue-900 dark:text-sky-200'
+                    }`}
+                  >
+                    <div className="inline-flex items-center justify-center gap-0.5 text-[9.5px] font-extrabold">
+                      {isCleared ? (
+                        <CheckCircle2 className="w-3 h-3 stroke-[2.8]" />
+                      ) : (
+                        <span>{isAdvance ? '+' : '='}</span>
+                      )}
+                      <span>
+                        {isAdvance
+                          ? (isHi ? 'एडवांस' : 'ADV')
+                          : isCleared
+                          ? (isHi ? 'क्लियर' : 'DONE')
+                          : (isHi ? 'बाकी' : 'DUE')}
+                      </span>
+                    </div>
+                    <div className="text-[14px] font-black mt-0.5 leading-tight">
+                      {formatCurrency(Math.abs(totals.due))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* DUMB-PROOF VISUAL EQUATION BAR: ₹GAVE − ₹PAID = ₹DUE */}
+                <div className="flex items-center justify-center gap-1.5 flex-wrap py-2 px-2.5 rounded-full bg-white/55 dark:bg-white/10 border border-white/40 dark:border-white/15 tabular-nums text-[12px] font-black">
+                  <span className="px-2 py-0.5 rounded-full bg-rose-500/18 text-rose-700 dark:text-rose-200">
+                    {formatCurrency(totals.given)}
+                  </span>
+                  <span className="w-5 h-5 rounded-full bg-rose-500 text-white flex items-center justify-center text-xs font-black">
+                    −
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/18 text-emerald-700 dark:text-emerald-200">
+                    {formatCurrency(totals.paid)}
+                  </span>
+                  <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-black">
+                    =
+                  </span>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full ${
+                      isCleared || isAdvance
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-blue-600 text-white'
+                    }`}
+                  >
+                    {isAdvance ? `+${formatCurrency(Math.abs(totals.due))}` : formatCurrency(Math.max(0, totals.due))}
+                  </span>
+                </div>
+
+                {/* Color Legend (1-second glance: ↑ + = Udhaar up, ↓ − = Payment down) */}
+                <div className="flex items-center justify-center gap-3 text-[9.5px] font-bold opacity-85">
+                  <span className="inline-flex items-center gap-1 text-rose-700 dark:text-rose-300">
+                    <span className="w-4 h-4 rounded-full bg-rose-500 text-white flex items-center justify-center text-[9px]">↑</span>
+                    <span>{isHi ? '+ बाकी बढ़ा' : '+ Due Up'}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300">
+                    <span className="w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center text-[9px]">↓</span>
+                    <span>{isHi ? '− पेमेंट घटा' : '− Paid Down'}</span>
+                  </span>
+                </div>
+
+                {/* Colorful Pill Entry Rows */}
+                <div className="space-y-1.5">
                   {customerTxs.length === 0 ? (
-                    <p className="text-center text-[11px] opacity-60 py-3">{t.noTransactions}</p>
+                    <div className="text-center text-[11px] font-semibold opacity-70 py-4 rounded-[18px] bg-white/40 dark:bg-white/6">
+                      {t.noTransactions}
+                    </div>
                   ) : (
-                    customerTxs.map((tx) => (
-                      <div
-                        key={tx.id}
-                        className={`flex items-center justify-between gap-2 py-1.5 ${
-                          styleId === 'thermal'
-                            ? 'border-b border-dashed border-slate-300 last:border-0'
-                            : 'border-b border-slate-200/50 last:border-0'
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <div className="font-bold text-[11px] truncate">{tx.tag}</div>
-                          <div className="text-[9px] opacity-65 tabular-nums">{formatDate(tx.date)}</div>
-                        </div>
-                        <div className="text-right shrink-0 tabular-nums">
-                          <span
-                            className={`font-black text-xs ${
-                              tx.type === 'diya' ? 'text-rose-600' : 'text-emerald-600'
-                            }`}
-                          >
-                            {tx.type === 'diya' ? '-' : '+'} {formatCurrency(tx.amount)}
-                          </span>
-                          {showRunningBal && (
-                            <span className="block text-[9px] opacity-65">
-                              {isHi ? 'बैल:' : 'Bal:'} {formatCurrency(tx.runningBalance)}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    ))
-                  )}
-
-                  {/* Big Scannable UPI QR Code */}
-                  {hasUpi && showQr && qrCodeDataUrl && (
-                    <div className="pt-3 mt-2 border-t border-dashed border-slate-300/80 flex flex-col items-center text-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          triggerHaptic('light');
-                          setShowBigQr(true);
-                        }}
-                        className="p-2.5 rounded-2xl bg-white shadow-md border border-slate-200 active:scale-95 transition-transform"
-                      >
-                        <img
-                          src={qrCodeDataUrl}
-                          alt="UPI QR"
-                          className="w-36 h-36 rounded-xl object-contain"
-                        />
-                      </button>
-                      <div>
-                        <div className="text-[11px] font-black uppercase tracking-wide opacity-85">
-                          {isHi ? 'स्कैन करके तुरंत पे करें' : 'Scan to Pay via UPI'}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleCopy(shop.upiId, isHi ? 'UPI ID कॉपी हो गई!' : 'UPI ID copied!')
-                          }
-                          className="mt-1 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-500/12 text-blue-600 text-[10px] font-extrabold"
+                    customerTxs.map((tx) => {
+                      const isDiya = tx.type === 'diya';
+                      return (
+                        <div
+                          key={tx.id}
+                          className={`rounded-[18px] px-2.5 py-2 flex items-center justify-between gap-2 border ${
+                            styleId === 'thermal'
+                              ? 'bg-white/70 border-dashed border-slate-400'
+                              : isDiya
+                              ? 'bg-rose-500/12 border-rose-500/24 dark:bg-rose-500/16'
+                              : 'bg-emerald-500/12 border-emerald-500/24 dark:bg-emerald-500/16'
+                          }`}
                         >
-                          <span>{shop.upiId}</span>
-                          <Copy className="w-2.5 h-2.5" />
-                        </button>
-                        <div className="text-[9px] opacity-60 mt-0.5">
-                          {isHi ? 'बड़ा देखने के लिए QR पर टैप करें' : 'Tap QR for full-screen scan'}
-                        </div>
-                      </div>
-                    </div>
-                  )}
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className={`w-7 h-7 rounded-full text-white flex items-center justify-center shrink-0 ${
+                                isDiya ? 'bg-rose-500' : 'bg-emerald-500'
+                              }`}
+                            >
+                              {isDiya ? (
+                                <ArrowUp className="w-4 h-4 stroke-[3]" />
+                              ) : (
+                                <ArrowDown className="w-4 h-4 stroke-[3]" />
+                              )}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="font-bold text-[11.5px] leading-tight truncate text-ink">
+                                {tx.tag}
+                              </div>
+                              <div className="text-[9.5px] font-semibold text-ink-muted tabular-nums">
+                                {formatDate(tx.date)}
+                                {!isDiya && tx.paymentMode ? ` • ${tx.paymentMode.toUpperCase()}` : ''}
+                              </div>
+                            </div>
+                          </div>
 
-                  {/* Permanent Watermark */}
-                  <div className="pt-2 mt-1 border-t border-dashed border-slate-300/70 text-center">
-                    <div className="text-[10px] opacity-75">{footerNote}</div>
-                    <div className="text-[9px] font-extrabold opacity-80 mt-0.5">
-                      {PERMANENT_WATERMARK}
+                          <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
+                            <span
+                              className={`px-2 py-1 rounded-full text-[11.5px] font-black text-white ${
+                                isDiya ? 'bg-rose-500' : 'bg-emerald-600'
+                              }`}
+                            >
+                              {isDiya ? '+' : '−'}{formatCurrency(tx.amount)}
+                            </span>
+                            {showRunningBal && (
+                              <span className="inline-flex items-center gap-0.5 px-2 py-1 rounded-full bg-white/70 dark:bg-white/15 border border-slate-300/60 dark:border-white/15 text-[10.5px] font-black text-slate-900 dark:text-white">
+                                <ArrowRight className="w-2.5 h-2.5 opacity-60" />
+                                {formatCurrency(tx.runningBalance)}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Big Scannable UPI QR Pill Card */}
+                {hasUpi && showQr && qrCodeDataUrl && (
+                  <div className="rounded-[22px] p-3.5 bg-white/80 dark:bg-white/10 border border-white/55 dark:border-white/16 flex flex-col items-center text-center gap-2">
+                    <div className="px-3 py-1 rounded-full lg-pill-brand text-white text-[11px] font-black tabular-nums">
+                      {isHi ? 'स्कैन करके Pay करो' : 'Scan & Pay'} • {formatCurrency(Math.max(0, totals.due))}
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic('light');
+                        setShowBigQr(true);
+                      }}
+                      className="p-2.5 rounded-2xl bg-white shadow-md border border-slate-200 press-btn"
+                    >
+                      <img
+                        src={qrCodeDataUrl}
+                        alt="UPI QR"
+                        className="w-36 h-36 rounded-xl object-contain"
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopy(shop.upiId, isHi ? 'UPI ID कॉपी हो गई!' : 'UPI ID copied!')
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-500/14 text-blue-700 dark:text-sky-300 text-[10px] font-bold"
+                    >
+                      <span>{shop.upiId}</span>
+                      <Copy className="w-2.5 h-2.5" />
+                    </button>
+                  </div>
+                )}
+
+                {/* Permanent Watermark */}
+                <div className="pt-1.5 text-center border-t border-dashed border-slate-400/40">
+                  <div className="text-[10px] font-semibold opacity-80">{footerNote}</div>
+                  <div className="text-[9px] font-extrabold opacity-85 mt-0.5">
+                    {PERMANENT_WATERMARK}
                   </div>
                 </div>
               </div>
@@ -392,8 +572,8 @@ export const ReceiptModal = ({ isOpen, onClose, customer, shop, transactions = [
                         key={opt.val}
                         type="button"
                         onClick={() => setPeriodLimit(opt.val)}
-                        className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold ${
-                          periodLimit === opt.val ? 'bg-blue-600 text-white' : 'lg-pill text-ink-secondary'
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
+                          periodLimit === opt.val ? 'lg-pill-brand text-white' : 'lg-pill text-ink-secondary'
                         }`}
                       >
                         {opt.label}
@@ -405,7 +585,7 @@ export const ReceiptModal = ({ isOpen, onClose, customer, shop, transactions = [
                 <GlassToggle
                   checked={showRunningBal}
                   onChange={setShowRunningBal}
-                  label={isHi ? 'हर लाइन में बैलेंस दिखाएं' : 'Show running balance'}
+                  label={isHi ? 'हर लाइन में टोटल बैलेंस दिखाओ' : 'Show running balance'}
                 />
 
                 {hasUpi ? (
@@ -413,7 +593,7 @@ export const ReceiptModal = ({ isOpen, onClose, customer, shop, transactions = [
                     icon={QrCode}
                     checked={showQr}
                     onChange={setShowQr}
-                    label={isHi ? 'UPI QR कोड दिखाएं' : 'Include UPI QR code'}
+                    label={isHi ? 'UPI QR कोड लगाओ' : 'Include UPI QR code'}
                   />
                 ) : (
                   <p className="text-[10px] font-semibold text-ink-muted px-2">
@@ -424,11 +604,11 @@ export const ReceiptModal = ({ isOpen, onClose, customer, shop, transactions = [
             </div>
 
             {/* Action Hub */}
-            <div className="p-3.5 border-t border-glass space-y-2 shrink-0">
+            <div className="p-3.5 lg-footer-glass space-y-2 shrink-0">
               <button
                 type="button"
                 onClick={handleDirectInvoice}
-                className="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-black text-xs shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2 glass-sheen active:scale-95 transition-transform"
+                className="w-full py-3 rounded-[18px] lg-pill-emerald text-white font-bold text-xs flex items-center justify-center gap-2 glass-sheen press-btn"
               >
                 <MessageCircle className="w-4.5 h-4.5 fill-current" />
                 <span>{t.billDirectWa}</span>
@@ -439,16 +619,16 @@ export const ReceiptModal = ({ isOpen, onClose, customer, shop, transactions = [
                   type="button"
                   onClick={handleSharePhoto}
                   disabled={isExporting}
-                  className="py-2.5 rounded-2xl lg-pill text-teal-600 font-extrabold text-[11px] flex items-center justify-center gap-1 active:scale-95"
+                  className="py-2.5 rounded-[16px] lg-pill text-teal-600 dark:text-teal-300 font-bold text-[11px] flex items-center justify-center gap-1 press-btn"
                 >
                   <ImageIcon className="w-3.5 h-3.5" />
-                  <span>{isExporting ? '...' : isHi ? 'फोटो' : 'Image'}</span>
+                  <span>{isExporting ? '...' : isHi ? 'फ़ोटो' : 'Image'}</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleExportPdf}
                   disabled={isExporting}
-                  className="py-2.5 rounded-2xl lg-pill text-indigo-600 font-extrabold text-[11px] flex items-center justify-center gap-1 active:scale-95"
+                  className="py-2.5 rounded-[16px] lg-pill text-indigo-600 dark:text-indigo-300 font-bold text-[11px] flex items-center justify-center gap-1 press-btn"
                 >
                   <FileText className="w-3.5 h-3.5" />
                   <span>PDF</span>
@@ -461,19 +641,18 @@ export const ReceiptModal = ({ isOpen, onClose, customer, shop, transactions = [
                       isHi ? 'बिल टेक्स्ट कॉपी हो गया!' : 'Bill copied!'
                     )
                   }
-                  className="py-2.5 rounded-2xl lg-pill text-ink-secondary font-extrabold text-[11px] flex items-center justify-center gap-1 active:scale-95"
+                  className="py-2.5 rounded-[16px] lg-pill text-ink-secondary font-bold text-[11px] flex items-center justify-center gap-1 press-btn"
                 >
                   <Copy className="w-3.5 h-3.5" />
                   <span>{isHi ? 'कॉपी' : 'Copy'}</span>
                 </button>
               </div>
             </div>
-
-            {/* Offscreen 800px High-Res Export Canvas — portaled to body outside transformed/clipped GlassSheet */}
           </div>
         )}
       </GlassSheet>
 
+      {/* Offscreen 800px Colorful Liquid Glass & Dumb-Proof Number-First Export Canvas */}
       {isOpen && customer && createPortal(
         <div
           aria-hidden="true"
@@ -483,120 +662,230 @@ export const ReceiptModal = ({ isOpen, onClose, customer, shop, transactions = [
             id="virtual-receipt-canvas"
             style={{
               width: '800px',
-              backgroundColor: exportTheme.pageBg,
+              background: exportTheme.pageBg,
               fontFamily: exportTheme.font,
               color: '#0f172a',
-              overflow: 'hidden'
+              padding: '28px',
+              boxSizing: 'border-box'
             }}
           >
+            {/* Header Banner Pill */}
             <div
               style={{
                 background: exportTheme.headerBg,
                 color: exportTheme.headerText,
-                padding: '32px 40px',
+                padding: '26px 32px',
+                borderRadius: '28px',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                borderBottom: exportTheme.dashed ? '2px dashed #94a3b8' : `3px solid ${exportTheme.border}`
+                border: exportTheme.dashed ? '2px dashed #94a3b8' : `2px solid ${exportTheme.border}`,
+                marginBottom: '20px'
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
                 {shop?.logo && (
-                  <img src={shop.logo} alt="" style={{ width: '68px', height: '68px', borderRadius: '16px', objectFit: 'cover' }} />
+                  <img src={shop.logo} alt="" style={{ width: '64px', height: '64px', borderRadius: '18px', objectFit: 'cover' }} />
                 )}
                 <div>
                   <h1 style={{ fontSize: '28px', fontWeight: '900', margin: 0 }}>{shop?.shopName || 'AltumKhata Store'}</h1>
-                  <p style={{ margin: '4px 0 0', fontSize: '14px', color: exportTheme.headerSub }}>
-                    {shop?.ownerName || ''} {shop?.phone ? `| ${shop.phone}` : ''}
+                  <p style={{ margin: '6px 0 0', fontSize: '14px', color: exportTheme.headerSub, fontWeight: '600' }}>
+                    {customer.name} {customer.nickname ? `(${customer.nickname})` : ''} • {new Date().toLocaleDateString(isHi ? 'hi-IN' : 'en-IN')}
                   </p>
-                  {shop?.address && (
-                    <p style={{ margin: '2px 0 0', fontSize: '12px', color: exportTheme.headerSub }}>{shop.address}</p>
+                  {(shop?.phone || shop?.address) && (
+                    <p style={{ margin: '3px 0 0', fontSize: '12px', color: exportTheme.headerSub }}>
+                      {shop?.phone || ''} {shop?.address ? `| ${shop.address}` : ''}
+                    </p>
                   )}
                 </div>
               </div>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: '12px', fontWeight: '800', opacity: 0.85 }}>{isHi ? 'कुल बाकी' : 'TOTAL DUE'}</div>
-                <div style={{ fontSize: '34px', fontWeight: '900', marginTop: '2px' }}>{formatCurrency(customer.balance)}</div>
+              <div
+                style={{
+                  backgroundColor: isCleared || isAdvance ? '#10b981' : (styleId === 'classic' || styleId === 'thermal' ? '#e11d48' : 'rgba(255,255,255,0.22)'),
+                  color: '#ffffff',
+                  padding: '12px 22px',
+                  borderRadius: '22px',
+                  textAlign: 'right'
+                }}
+              >
+                <div style={{ fontSize: '12px', fontWeight: '800', opacity: 0.92 }}>
+                  {isAdvance ? (isHi ? '+ एडवांस' : '+ ADVANCE') : isCleared ? (isHi ? '✓ क्लियर' : '✓ CLEAR') : (isHi ? '= बाकी' : '= TOTAL DUE')}
+                </div>
+                <div style={{ fontSize: '36px', fontWeight: '900', lineHeight: 1.1 }}>
+                  {formatCurrency(Math.abs(totals.due))}
+                </div>
               </div>
             </div>
 
-            <div style={{ padding: '28px 40px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px', fontSize: '14px' }}>
-                <div>
-                  <strong>{customer.name}</strong> {customer.nickname ? `(${customer.nickname})` : ''}
-                  <div style={{ color: '#64748b', fontSize: '13px', marginTop: '2px' }}>
-                    {customer.village} {customer.phone ? `• ${customer.phone}` : ''}
-                  </div>
-                </div>
-                <div style={{ textAlign: 'right', color: '#64748b', fontSize: '13px' }}>
-                  {new Date().toLocaleDateString(isHi ? 'hi-IN' : 'en-IN')}
-                </div>
+            {/* 3 Jumbo Number-First Color Pills */}
+            <div style={{ display: 'flex', gap: '14px', marginBottom: '16px' }}>
+              <div style={{ flex: 1, backgroundColor: '#ffe4e6', border: '2px solid #fb7185', borderRadius: '24px', padding: '14px', textAlign: 'center' }}>
+                <div style={{ fontSize: '14px', fontWeight: '800', color: '#be123c' }}>↑ {isHi ? 'दिया' : 'GAVE'}</div>
+                <div style={{ fontSize: '26px', fontWeight: '900', color: '#9f1239', marginTop: '4px' }}>{formatCurrency(totals.given)}</div>
               </div>
-
-              <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '24px' }}>
-                <thead>
-                  <tr style={{ backgroundColor: '#e2e8f066', borderBottom: '2px solid #cbd5e1' }}>
-                    <th style={{ padding: '10px', textAlign: 'left', fontSize: '13px' }}>{t.date}</th>
-                    <th style={{ padding: '10px', textAlign: 'left', fontSize: '13px' }}>{t.itemTag}</th>
-                    <th style={{ padding: '10px', textAlign: 'right', fontSize: '13px' }}>{t.amount}</th>
-                    {showRunningBal && (
-                      <th style={{ padding: '10px', textAlign: 'right', fontSize: '13px' }}>{isHi ? 'बैलेंस' : 'Balance'}</th>
-                    )}
-                  </tr>
-                </thead>
-                <tbody>
-                  {customerTxs.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={showRunningBal ? 4 : 3}
-                        style={{ padding: '18px 10px', textAlign: 'center', fontSize: '13px', color: '#64748b' }}
-                      >
-                        {t.noTransactions}
-                      </td>
-                    </tr>
-                  ) : (
-                    customerTxs.map((tx) => (
-                      <tr key={tx.id} style={{ borderBottom: exportTheme.dashed ? '1px dashed #cbd5e1' : '1px solid #e2e8f0' }}>
-                        <td style={{ padding: '10px', fontSize: '13px' }}>{formatDate(tx.date)}</td>
-                        <td style={{ padding: '10px', fontSize: '13px' }}>
-                          <strong>{tx.tag}</strong>
-                          {tx.note ? <div style={{ fontSize: '11px', color: '#64748b' }}>{tx.note}</div> : null}
-                        </td>
-                        <td style={{ padding: '10px', textAlign: 'right', fontSize: '14px', fontWeight: '800', color: tx.type === 'diya' ? '#dc2626' : '#059669' }}>
-                          {tx.type === 'diya' ? '-' : '+'} {formatCurrency(tx.amount)}
-                        </td>
-                        {showRunningBal && (
-                          <td style={{ padding: '10px', textAlign: 'right', fontSize: '13px', color: '#334155', fontWeight: '700' }}>
-                            {formatCurrency(tx.runningBalance)}
-                          </td>
-                        )}
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '2px dashed #cbd5e1', paddingTop: '18px' }}>
-                <div>
-                  <div style={{ fontSize: '14px', fontWeight: '700', color: '#334155' }}>{footerNote}</div>
-                  {hasUpi && (
-                    <div style={{ fontSize: '12px', fontWeight: '700', color: exportTheme.accent, marginTop: '6px' }}>
-                      UPI: {shop.upiId}
-                    </div>
-                  )}
-                  <div style={{ fontSize: '11px', fontWeight: '800', color: '#475569', marginTop: '10px' }}>
-                    {PERMANENT_WATERMARK}
-                  </div>
+              <div style={{ flex: 1, backgroundColor: '#d1fae5', border: '2px solid #34d399', borderRadius: '24px', padding: '14px', textAlign: 'center' }}>
+                <div style={{ fontSize: '14px', fontWeight: '800', color: '#047857' }}>↓ {isHi ? 'मिला' : 'PAID'}</div>
+                <div style={{ fontSize: '26px', fontWeight: '900', color: '#065f46', marginTop: '4px' }}>{formatCurrency(totals.paid)}</div>
+              </div>
+              <div
+                style={{
+                  flex: 1,
+                  backgroundColor: isCleared || isAdvance ? '#059669' : '#2563eb',
+                  border: '2px solid rgba(255,255,255,0.45)',
+                  borderRadius: '24px',
+                  padding: '14px',
+                  textAlign: 'center',
+                  color: '#ffffff'
+                }}
+              >
+                <div style={{ fontSize: '14px', fontWeight: '800' }}>
+                  {isAdvance ? '+ ' + (isHi ? 'एडवांस' : 'ADVANCE') : isCleared ? '✓ ' + (isHi ? 'क्लियर' : 'DONE') : '= ' + (isHi ? 'बाकी' : 'DUE')}
                 </div>
-                {hasUpi && showQr && qrCodeDataUrl && (
-                  <div style={{ textAlign: 'center', padding: '10px', backgroundColor: '#ffffff', borderRadius: '18px', border: '1px solid #cbd5e1' }}>
-                    <img src={qrCodeDataUrl} alt="QR" style={{ width: '196px', height: '196px', borderRadius: '10px', display: 'block' }} />
-                    <div style={{ fontSize: '11px', fontWeight: '800', color: '#1e293b', marginTop: '6px' }}>
-                      {isHi ? 'स्कैन करके पे करें' : 'SCAN TO PAY'}
+                <div style={{ fontSize: '26px', fontWeight: '900', marginTop: '4px' }}>{formatCurrency(Math.abs(totals.due))}</div>
+              </div>
+            </div>
+
+            {/* Dumb-Proof Visual Math Bar */}
+            <div
+              style={{
+                backgroundColor: exportTheme.cardBg,
+                borderRadius: '999px',
+                padding: '12px 20px',
+                marginBottom: '18px',
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'center',
+                gap: '12px',
+                fontSize: '20px',
+                fontWeight: '900',
+                border: '1px solid rgba(255,255,255,0.75)'
+              }}
+            >
+              <span style={{ backgroundColor: '#ffe4e6', color: '#be123c', padding: '4px 16px', borderRadius: '999px' }}>{formatCurrency(totals.given)}</span>
+              <span style={{ backgroundColor: '#f43f5e', color: '#fff', width: '32px', height: '32px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>−</span>
+              <span style={{ backgroundColor: '#d1fae5', color: '#047857', padding: '4px 16px', borderRadius: '999px' }}>{formatCurrency(totals.paid)}</span>
+              <span style={{ backgroundColor: '#2563eb', color: '#fff', width: '32px', height: '32px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>=</span>
+              <span style={{ backgroundColor: isCleared || isAdvance ? '#059669' : '#2563eb', color: '#fff', padding: '4px 18px', borderRadius: '999px' }}>
+                {isAdvance ? `+${formatCurrency(Math.abs(totals.due))}` : formatCurrency(Math.max(0, totals.due))}
+              </span>
+            </div>
+
+            {/* Colorful Pill Transaction Rows */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '22px' }}>
+              {customerTxs.length === 0 ? (
+                <div style={{ padding: '22px', textAlign: 'center', backgroundColor: exportTheme.cardBg, borderRadius: '20px', fontSize: '15px', fontWeight: '700', color: '#64748b' }}>
+                  {t.noTransactions}
+                </div>
+              ) : (
+                customerTxs.map((tx) => {
+                  const isDiya = tx.type === 'diya';
+                  return (
+                    <div
+                      key={tx.id}
+                      style={{
+                        backgroundColor: isDiya ? 'rgba(255, 228, 230, 0.85)' : 'rgba(209, 250, 229, 0.85)',
+                        border: `1.5px solid ${isDiya ? '#fda4af' : '#6ee7b7'}`,
+                        borderRadius: '22px',
+                        padding: '12px 18px',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '14px'
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                        <span
+                          style={{
+                            width: '36px',
+                            height: '36px',
+                            borderRadius: '999px',
+                            backgroundColor: isDiya ? '#e11d48' : '#059669',
+                            color: '#ffffff',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: '20px',
+                            fontWeight: '900'
+                          }}
+                        >
+                          {isDiya ? '↑' : '↓'}
+                        </span>
+                        <div>
+                          <div style={{ fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>{tx.tag}</div>
+                          <div style={{ fontSize: '12px', fontWeight: '600', color: '#475569' }}>
+                            {formatDate(tx.date)} {tx.note ? `• ${tx.note}` : ''}
+                          </div>
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <span
+                          style={{
+                            backgroundColor: isDiya ? '#e11d48' : '#059669',
+                            color: '#ffffff',
+                            fontSize: '18px',
+                            fontWeight: '900',
+                            padding: '6px 14px',
+                            borderRadius: '999px'
+                          }}
+                        >
+                          {isDiya ? '+' : '−'}{formatCurrency(tx.amount)}
+                        </span>
+                        {showRunningBal && (
+                          <span
+                            style={{
+                              backgroundColor: '#ffffff',
+                              color: '#0f172a',
+                              fontSize: '16px',
+                              fontWeight: '900',
+                              padding: '6px 14px',
+                              borderRadius: '999px',
+                              border: '1px solid #cbd5e1'
+                            }}
+                          >
+                            → {formatCurrency(tx.runningBalance)}
+                          </span>
+                        )}
+                      </div>
                     </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Footer + Big Scannable UPI QR */}
+            <div
+              style={{
+                backgroundColor: exportTheme.cardBg,
+                borderRadius: '24px',
+                padding: '20px 26px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                border: '1px solid rgba(255,255,255,0.75)'
+              }}
+            >
+              <div>
+                <div style={{ fontSize: '16px', fontWeight: '800', color: '#1e293b' }}>{footerNote}</div>
+                {hasUpi && (
+                  <div style={{ fontSize: '14px', fontWeight: '800', color: exportTheme.accent, marginTop: '6px' }}>
+                    UPI: {shop.upiId}
                   </div>
                 )}
+                <div style={{ fontSize: '12px', fontWeight: '800', color: '#475569', marginTop: '12px' }}>
+                  {PERMANENT_WATERMARK}
+                </div>
               </div>
+              {hasUpi && showQr && qrCodeDataUrl && (
+                <div style={{ textAlign: 'center', padding: '12px', backgroundColor: '#ffffff', borderRadius: '22px', border: '2px solid #cbd5e1' }}>
+                  <div style={{ backgroundColor: '#2563eb', color: '#fff', borderRadius: '999px', padding: '4px 12px', fontSize: '13px', fontWeight: '900', marginBottom: '8px' }}>
+                    {formatCurrency(Math.max(0, totals.due))}
+                  </div>
+                  <img src={qrCodeDataUrl} alt="QR" style={{ width: '188px', height: '188px', borderRadius: '12px', display: 'block' }} />
+                  <div style={{ fontSize: '12px', fontWeight: '900', color: '#1e293b', marginTop: '6px' }}>
+                    {isHi ? 'स्कैन करके Pay करो' : 'SCAN TO PAY'}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>,
@@ -612,11 +901,11 @@ export const ReceiptModal = ({ isOpen, onClose, customer, shop, transactions = [
       >
         <div className="p-5 pt-2 text-center space-y-3">
           <div>
-            <h3 className="text-base font-black text-ink">
+            <h3 className="text-base font-extrabold text-ink">
               {shop?.shopName || (isHi ? 'UPI पेमेंट QR' : 'UPI Payment QR')}
             </h3>
-            <p className="text-xs font-bold text-rose-600 tabular-nums mt-0.5">
-              {formatCurrency(Math.max(0, customer?.balance || 0))}
+            <p className="text-lg font-black text-rose-600 tabular-nums mt-0.5">
+              {formatCurrency(Math.max(0, totals.due))}
             </p>
           </div>
           <div className="p-3 bg-white rounded-3xl inline-block shadow-lg border border-slate-200">
@@ -626,7 +915,7 @@ export const ReceiptModal = ({ isOpen, onClose, customer, shop, transactions = [
           <button
             type="button"
             onClick={() => setShowBigQr(false)}
-            className="w-full py-2.5 rounded-2xl lg-pill text-ink font-bold text-xs"
+            className="w-full py-2.5 rounded-full lg-pill text-ink font-bold text-xs press-btn"
           >
             {t.close}
           </button>

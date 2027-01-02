@@ -18,10 +18,11 @@ import {
   Landmark,
   Delete
 } from 'lucide-react';
-import confetti from 'canvas-confetti';
+import { fireConfetti } from '../utils/confetti';
 import { GlassSheet } from './GlassSheet';
 import { GlassSegmentedControl } from './GlassSegmentedControl';
 import { GlassDatePicker } from './GlassDatePicker';
+import { GlassDialog } from './GlassDialog';
 import { useLanguage, formatLocalYMD, parseLocalDate } from '../context/LanguageContext';
 import { formatCurrency, sendDirectWhatsAppInvoice } from '../utils/whatsapp';
 import { triggerHaptic } from '../utils/haptics';
@@ -131,6 +132,7 @@ export const TransactionModal = ({
   const [customDate, setCustomDate] = useState('');
   const [nextPromiseDate, setNextPromiseDate] = useState('');
   const [datePickerTarget, setDatePickerTarget] = useState(null); // 'tx' | 'promise' | null
+  const [confirmSave, setConfirmSave] = useState(null); // { alsoSendWhatsApp: boolean } | null
 
   // Itemized Bill state
   const [items, setItems] = useState([{ name: '', qty: '1', rate: '' }]);
@@ -257,7 +259,7 @@ export const TransactionModal = ({
     setItems((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : [{ name: '', qty: '1', rate: '' }]));
   };
 
-  const commitTransaction = (alsoSendWhatsApp = false) => {
+  const executeTransactionCommit = (alsoSendWhatsApp = false) => {
     if (!selectedCustomerId || computedAmount <= 0) return;
 
     const cleanItems =
@@ -318,7 +320,7 @@ export const TransactionModal = ({
     }
 
     if (!isEdit && txType === 'liya') {
-      confetti({ particleCount: 45, spread: 60, origin: { y: 0.78 } });
+      fireConfetti({ particleCount: 44, spread: 64, origin: { y: 0.78 } });
     }
 
     if (alsoSendWhatsApp && selectedCustomer) {
@@ -345,6 +347,17 @@ export const TransactionModal = ({
     onClose();
   };
 
+  // Ask shopkeeper confirmation before editing an existing entry or saving a very large amount (>= ₹50,000)
+  const commitTransaction = (alsoSendWhatsApp = false) => {
+    if (!selectedCustomerId || computedAmount <= 0) return;
+    if (isEdit || computedAmount >= 50000) {
+      triggerHaptic('medium');
+      setConfirmSave({ alsoSendWhatsApp });
+      return;
+    }
+    executeTransactionCommit(alsoSendWhatsApp);
+  };
+
   const calcKeys = [
     ['7', '8', '9', '÷'],
     ['4', '5', '6', '×'],
@@ -362,12 +375,10 @@ export const TransactionModal = ({
         height="h-[90dvh]"
         maxHeight="max-h-[90dvh]"
       >
-        {/* Unified Coral-Rose / Emerald Header */}
+        {/* Translucent Jewel-Tinted Liquid Glass Header */}
         <div
-          className={`px-5 py-3.5 text-white flex items-center justify-between shrink-0 glass-sheen ${
-            isDiya
-              ? 'bg-gradient-to-r from-rose-500 via-rose-500 to-pink-600'
-              : 'bg-gradient-to-r from-emerald-500 via-emerald-500 to-teal-600'
+          className={`mx-3 mt-0.5 px-4 py-3 rounded-[22px] text-white flex items-center justify-between shrink-0 glass-sheen ${
+            isDiya ? 'lg-pill-rose' : 'lg-pill-emerald'
           }`}
         >
           <div>
@@ -413,13 +424,13 @@ export const TransactionModal = ({
                 value: 'diya',
                 label: t.giveCredit,
                 icon: ArrowUpRight,
-                activeBgClass: 'bg-gradient-to-r from-rose-500 to-pink-600 shadow-rose-500/25'
+                activeBgClass: 'lg-tint-rose'
               },
               {
                 value: 'liya',
                 label: t.receivePayment,
                 icon: ArrowDownLeft,
-                activeBgClass: 'bg-gradient-to-r from-emerald-500 to-teal-600 shadow-emerald-500/25'
+                activeBgClass: 'lg-tint-emerald'
               }
             ]}
           />
@@ -464,9 +475,9 @@ export const TransactionModal = ({
                         triggerHaptic('selection');
                         setPickerFilter(f.id);
                       }}
-                      className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all active:scale-95 ${
+                      className={`px-3 py-1 rounded-full text-[11px] font-bold press-btn ${
                         pickerFilter === f.id
-                          ? 'bg-blue-600 text-white shadow-sm'
+                          ? 'lg-pill-brand text-white'
                           : 'lg-pill text-ink-secondary'
                       }`}
                     >
@@ -752,7 +763,7 @@ export const TransactionModal = ({
                     <button
                       type="button"
                       onClick={() => handleCalcKey('=')}
-                      className="h-10 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-black text-base active:scale-95"
+                      className="h-10 rounded-xl lg-pill-brand text-white font-extrabold text-base press-btn"
                     >
                       =
                     </button>
@@ -875,9 +886,9 @@ export const TransactionModal = ({
                       triggerHaptic('selection');
                       setSelectedTag(tag);
                     }}
-                    className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all active:scale-95 ${
+                    className={`px-3 py-1 rounded-full text-[11px] font-bold press-btn ${
                       active
-                        ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm'
+                        ? 'bg-slate-900/85 text-white dark:bg-white/90 dark:text-slate-900 border border-white/25'
                         : 'lg-pill text-ink-secondary'
                     }`}
                   >
@@ -936,15 +947,13 @@ export const TransactionModal = ({
           />
           </div>
 
-          {/* Pinned Submit Buttons — always visible without scrolling */}
-          <div className="px-4 py-3 border-t border-glass grid grid-cols-[1fr_auto] gap-2 shrink-0 bg-white/55 dark:bg-slate-950/45">
+          {/* Pinned Translucent Glass Submit Bar */}
+          <div className="px-4 py-3 lg-footer-glass grid grid-cols-[1fr_auto] gap-2 shrink-0">
             <button
               type="submit"
               disabled={!selectedCustomerId || computedAmount <= 0}
-              className={`py-3.5 rounded-2xl text-white font-black text-sm shadow-lg active:scale-95 transition-transform flex items-center justify-center gap-1.5 glass-sheen disabled:opacity-45 ${
-                isDiya
-                  ? 'bg-gradient-to-r from-rose-500 to-pink-600 shadow-rose-500/30'
-                  : 'bg-gradient-to-r from-emerald-500 to-teal-600 shadow-emerald-500/30'
+              className={`py-3.5 rounded-[18px] text-white font-bold text-sm press-btn flex items-center justify-center gap-1.5 glass-sheen disabled:opacity-45 ${
+                isDiya ? 'lg-pill-rose' : 'lg-pill-emerald'
               }`}
             >
               <Check className="w-4.5 h-4.5 stroke-[2.6]" />
@@ -980,6 +989,33 @@ export const TransactionModal = ({
           else setNextPromiseDate(val);
         }}
         title={datePickerTarget === 'tx' ? t.pickDateTitle : t.pickPromiseTitle}
+      />
+
+      <GlassDialog
+        isOpen={Boolean(confirmSave)}
+        onClose={() => setConfirmSave(null)}
+        onConfirm={() => {
+          const mode = confirmSave?.alsoSendWhatsApp || false;
+          setConfirmSave(null);
+          executeTransactionCommit(mode);
+        }}
+        type="info"
+        title={
+          isEdit
+            ? isHi ? 'एंट्री अपडेट पक्का करें?' : 'Confirm entry update?'
+            : isHi ? 'बड़ा अमाउंट एक बार चेक करो!' : 'Double-check big amount!'
+        }
+        message={
+          isEdit
+            ? isHi
+              ? `${selectedCustomer?.name || ''}: ${formatCurrency(editingTransaction?.amount || 0)} → ${formatCurrency(computedAmount)} सेव करना है?`
+              : `Update ${selectedCustomer?.name || ''}'s entry from ${formatCurrency(editingTransaction?.amount || 0)} to ${formatCurrency(computedAmount)}?`
+            : isHi
+            ? `${selectedCustomer?.name || ''} के खाते में ${formatCurrency(computedAmount)} (${isDiya ? 'उधार दिया' : 'पैसे मिले'}) लिखना है?`
+            : `Add ${formatCurrency(computedAmount)} (${isDiya ? 'Gave Credit' : 'Got Paid'}) for ${selectedCustomer?.name || ''}?`
+        }
+        confirmText={isEdit ? (isHi ? 'हाँ, अपडेट करो' : 'Yes, Update') : (isHi ? 'हाँ, सेव करो' : 'Yes, Save')}
+        cancelText={t.cancel}
       />
     </>
   );

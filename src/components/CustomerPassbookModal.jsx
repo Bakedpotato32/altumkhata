@@ -15,7 +15,7 @@ import {
   ArrowDownLeft,
   Calendar
 } from 'lucide-react';
-import confetti from 'canvas-confetti';
+import { fireConfetti } from '../utils/confetti';
 import { GlassSheet } from './GlassSheet';
 import { GlassDialog } from './GlassDialog';
 import { GlassActionMenu } from './GlassActionMenu';
@@ -50,6 +50,9 @@ export const CustomerPassbookModal = ({
   const [search, setSearch] = useState('');
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showSettleConfirm, setShowSettleConfirm] = useState(false);
+  const [showArchiveConfirm, setShowArchiveConfirm] = useState(false);
+  const [pendingDeleteTx, setPendingDeleteTx] = useState(null);
   const [waMode, setWaMode] = useState('polite');
 
   useEffect(() => {
@@ -187,22 +190,22 @@ export const CustomerPassbookModal = ({
               </div>
             </div>
 
-            {/* Balance Hero Card */}
+            {/* Balance Hero Card — Translucent Jewel Liquid Glass */}
             <div
-              className={`mx-4 mt-3 p-4 rounded-3xl text-white glass-sheen shrink-0 shadow-lg ${
+              className={`mx-4 mt-3 p-4 rounded-[24px] text-white glass-sheen shrink-0 ${
                 customer.balance <= 0
-                  ? 'bg-gradient-to-br from-emerald-500 to-teal-600'
+                  ? 'lg-pill-emerald'
                   : isSupplier
-                  ? 'bg-gradient-to-br from-violet-600 to-purple-700'
-                  : 'bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-700'
+                  ? 'lg-pill-violet'
+                  : 'lg-pill-brand'
               }`}
             >
-              <div className="flex items-start justify-between gap-2">
+              <div className="flex items-start justify-between gap-2 relative z-10">
                 <div>
-                  <span className="text-[10px] font-bold text-white/80 uppercase">
+                  <span className="text-[10px] font-bold text-white/80 uppercase tracking-[0.05em]">
                     {customer.balance <= 0 ? t.paidInFull : isSupplier ? t.totalPayables : t.totalBalance}
                   </span>
-                  <div className={`text-2xl font-black tabular-nums mt-0.5 ${blurClass}`}>
+                  <div className={`text-[1.75rem] leading-tight font-extrabold tracking-[-0.03em] tabular-nums mt-0.5 ${blurClass}`}>
                     {formatCurrency(customer.balance)}
                   </div>
                 </div>
@@ -212,10 +215,10 @@ export const CustomerPassbookModal = ({
                     <button
                       type="button"
                       onClick={() => {
-                        confetti({ particleCount: 65, spread: 70, origin: { y: 0.65 } });
-                        onSettleAll?.(customer.id, 'cash', lang);
+                        triggerHaptic('medium');
+                        setShowSettleConfirm(true);
                       }}
-                      className="px-3 py-1.5 rounded-full bg-white/22 hover:bg-white/30 backdrop-blur-md text-white font-extrabold text-[11px] flex items-center gap-1 border border-white/30 active:scale-95 transition-transform"
+                      className="px-3 py-1.5 rounded-full bg-white/20 hover:bg-white/28 text-white font-bold text-[11px] flex items-center gap-1 border border-white/22 press-btn"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>{isHi ? 'सब क्लियर' : 'Clear All'}</span>
@@ -311,12 +314,12 @@ export const CustomerPassbookModal = ({
                   {
                     value: 'diya',
                     label: t.giveCredit,
-                    activeBgClass: 'bg-gradient-to-r from-rose-500 to-pink-600 shadow-rose-500/25'
+                    activeBgClass: 'lg-tint-rose'
                   },
                   {
                     value: 'liya',
                     label: t.receivePayment,
-                    activeBgClass: 'bg-gradient-to-r from-emerald-500 to-teal-600 shadow-emerald-500/25'
+                    activeBgClass: 'lg-tint-emerald'
                   }
                 ]}
               />
@@ -410,7 +413,8 @@ export const CustomerPassbookModal = ({
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            onDeleteTransaction?.(tx.id);
+                            triggerHaptic('medium');
+                            setPendingDeleteTx(tx);
                           }}
                           className="text-ink-subtle hover:text-rose-500 p-1 -mr-1"
                           aria-label={t.delete}
@@ -424,15 +428,15 @@ export const CustomerPassbookModal = ({
               )}
             </div>
 
-            {/* Pinned Bottom Action Bar: Direct Gave Credit & Got Paid! */}
-            <div className="px-4 py-3 border-t border-glass grid grid-cols-2 gap-2.5 shrink-0">
+            {/* Pinned Translucent Glass Action Bar */}
+            <div className="px-4 py-3 lg-footer-glass grid grid-cols-2 gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={() => {
                   triggerHaptic('medium');
                   onQuickEntry?.('diya', customer.id);
                 }}
-                className="py-3 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-600 text-white font-black text-xs shadow-lg shadow-rose-500/25 flex items-center justify-center gap-1.5 glass-sheen active:scale-95 transition-transform"
+                className="py-3 rounded-[18px] lg-pill-rose text-white font-bold text-xs flex items-center justify-center gap-1.5 glass-sheen press-btn"
               >
                 <ArrowUpRight className="w-4 h-4 stroke-[2.5]" />
                 <span>{t.giveCredit}</span>
@@ -444,7 +448,7 @@ export const CustomerPassbookModal = ({
                   triggerHaptic('success');
                   onQuickEntry?.('liya', customer.id);
                 }}
-                className="py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-black text-xs shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-1.5 glass-sheen active:scale-95 transition-transform"
+                className="py-3 rounded-[18px] lg-pill-emerald text-white font-bold text-xs flex items-center justify-center gap-1.5 glass-sheen press-btn"
               >
                 <ArrowDownLeft className="w-4 h-4 stroke-[2.5]" />
                 <span>{t.receivePayment}</span>
@@ -486,14 +490,11 @@ export const CustomerPassbookModal = ({
           },
           {
             id: 'archive',
-            label: isHi ? 'आर्काइव करें (छुपाएं)' : 'Archive Account',
-            description: isHi ? 'बाद में सेटिंग्स से वापस ला सकते हैं' : 'Restore anytime from Settings',
+            label: isHi ? 'आर्काइव करो (लिस्ट से छुपाओ)' : 'Archive Account',
+            description: isHi ? 'बाद में सेटिंग्स से रिस्टोर कर सकते हो' : 'Restore anytime from Settings',
             icon: Archive,
             onClick: () => {
-              if (customer) {
-                onArchiveCustomer?.(customer.id);
-                onClose();
-              }
+              if (customer) setShowArchiveConfirm(true);
             }
           },
           {
@@ -505,6 +506,72 @@ export const CustomerPassbookModal = ({
             onClick: () => setShowDeleteConfirm(true)
           }
         ]}
+      />
+
+      <GlassDialog
+        isOpen={showSettleConfirm && Boolean(customer)}
+        onClose={() => setShowSettleConfirm(false)}
+        onConfirm={() => {
+          setShowSettleConfirm(false);
+          if (!customer) return;
+          fireConfetti({ particleCount: 55, spread: 72, origin: { y: 0.62 } });
+          onSettleAll?.(customer.id, 'cash', lang);
+        }}
+        title={isHi ? 'पूरा हिसाब क्लियर करें?' : 'Clear full balance?'}
+        message={
+          customer
+            ? isHi
+              ? `${customer.name} का पूरा बाकी ${formatCurrency(customer.balance)} "मिला" मार्क हो जाएगा। (जरूरत पड़े तो History से Undo कर सकते हो)`
+              : `This will mark ${customer.name}'s full balance of ${formatCurrency(customer.balance)} as paid. You can Undo anytime from History.`
+            : ''
+        }
+        confirmText={isHi ? 'हाँ, क्लियर करो' : 'Yes, Clear All'}
+        cancelText={t.cancel}
+        type="success"
+      />
+
+      <GlassDialog
+        isOpen={Boolean(pendingDeleteTx)}
+        onClose={() => setPendingDeleteTx(null)}
+        onConfirm={() => {
+          const tx = pendingDeleteTx;
+          setPendingDeleteTx(null);
+          if (tx) onDeleteTransaction?.(tx.id);
+        }}
+        title={isHi ? 'ये एंट्री डिलीट करें?' : 'Delete this entry?'}
+        message={
+          pendingDeleteTx
+            ? isHi
+              ? `${pendingDeleteTx.tag} • ${formatCurrency(pendingDeleteTx.amount)} (${formatDate(pendingDeleteTx.date)}) डिलीट हो जाएगी।`
+              : `Delete ${pendingDeleteTx.tag} • ${formatCurrency(pendingDeleteTx.amount)} (${formatDate(pendingDeleteTx.date)})?`
+            : ''
+        }
+        confirmText={t.yesDelete}
+        cancelText={t.cancel}
+        type="danger"
+      />
+
+      <GlassDialog
+        isOpen={showArchiveConfirm && Boolean(customer)}
+        onClose={() => setShowArchiveConfirm(false)}
+        onConfirm={() => {
+          setShowArchiveConfirm(false);
+          if (customer) {
+            onArchiveCustomer?.(customer.id);
+            onClose();
+          }
+        }}
+        title={isHi ? 'अकाउंट आर्काइव करें?' : 'Archive this account?'}
+        message={
+          customer
+            ? isHi
+              ? `${customer.name} मेन लिस्ट से छुप जाएगा। सेटिंग्स या हिस्ट्री से कभी भी वापस ला सकते हो।`
+              : `${customer.name} will be hidden from the main list. Restore anytime from Settings or History.`
+            : ''
+        }
+        confirmText={isHi ? 'हाँ, आर्काइव करो' : 'Yes, Archive'}
+        cancelText={t.cancel}
+        type="info"
       />
 
       <GlassDialog

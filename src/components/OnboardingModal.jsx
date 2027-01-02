@@ -21,7 +21,7 @@ import {
   ShieldCheck,
   Wallet
 } from 'lucide-react';
-import confetti from 'canvas-confetti';
+import { fireConfetti } from '../utils/confetti';
 import { RECEIPT_STYLES, ReceiptStylePreview } from './ReceiptStylePreview';
 import { SHOP_TYPE_PRESETS } from '../context/KhataContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -148,7 +148,7 @@ export const OnboardingModal = ({ isOpen, onComplete }) => {
   const validateStep1 = () => {
     const nextErrors = {};
     if (!shopName.trim()) {
-      nextErrors.shopName = isHi ? 'कृपया दुकान का नाम लिखें' : 'Please enter your shop name';
+      nextErrors.shopName = isHi ? 'शॉप का नाम तो लिखो!' : 'Please enter your shop name';
     }
     if (phone.length !== 10) {
       nextErrors.phone = isHi ? 'सही 10 अंकों का मोबाइल नंबर लिखें' : 'Enter a valid 10-digit mobile number';
@@ -182,11 +182,7 @@ export const OnboardingModal = ({ isOpen, onComplete }) => {
   const finishSetup = (skipOptional = false) => {
     const preset = SHOP_TYPE_PRESETS[shopType] || SHOP_TYPE_PRESETS.kirana;
     triggerHaptic('success');
-    try {
-      confetti({ particleCount: 55, spread: 70, origin: { y: 0.65 } });
-    } catch {
-      // ignore confetti failure
-    }
+    fireConfetti({ particleCount: 56, spread: 74, origin: { y: 0.62 } });
     onComplete({
       shopName: shopName.trim(),
       ownerName: ownerName.trim() || (isHi ? 'दुकानदार' : 'Owner'),
@@ -327,9 +323,9 @@ export const OnboardingModal = ({ isOpen, onComplete }) => {
                         triggerHaptic('selection');
                         setLang(opt.id);
                       }}
-                      className={`p-3 rounded-2xl text-left flex items-center justify-between press-card border ${
+                      className={`p-3 rounded-[18px] text-left flex items-center justify-between press-card border ${
                         active
-                          ? 'bg-gradient-to-br from-blue-600 to-indigo-600 text-white border-white/35 shadow-lg shadow-blue-500/25 glass-sheen'
+                          ? 'lg-tint-brand text-white glass-sheen'
                           : 'lg-surface text-ink'
                       }`}
                     >
@@ -453,9 +449,9 @@ export const OnboardingModal = ({ isOpen, onComplete }) => {
 
           {step === 2 && (
             <div key="onboard-step-2" className={`${stepAnimClass} space-y-3.5`}>
-              {/* Live Shop Header Preview Card */}
+              {/* Live Shop Header Preview Card — Translucent Jewel Liquid Glass */}
               <div
-                className={`rounded-[1.75rem] p-4 text-white bg-gradient-to-br ${selectedTypeMeta.accent} glass-sheen shadow-xl border border-white/30`}
+                className="rounded-[24px] p-4 text-white lg-tint-brand glass-sheen"
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
@@ -628,9 +624,9 @@ export const OnboardingModal = ({ isOpen, onComplete }) => {
                           triggerHaptic('selection');
                           setDefaultCreditLimit(amt);
                         }}
-                        className={`py-2 rounded-xl text-[11px] font-extrabold tabular-nums press-btn border ${
+                        className={`py-2 rounded-xl text-[11px] font-bold tabular-nums press-btn border ${
                           active
-                            ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white border-white/30 shadow-md'
+                            ? 'lg-pill-brand text-white'
                             : 'lg-input text-ink-secondary'
                         }`}
                       >
@@ -715,7 +711,7 @@ export const OnboardingModal = ({ isOpen, onComplete }) => {
         <button
           type="submit"
           form="onboarding-step-form"
-          className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 text-white font-black text-sm shadow-xl shadow-indigo-500/30 flex items-center justify-center gap-2 glass-sheen press-btn"
+          className="w-full py-3.5 rounded-[20px] lg-tint-brand text-white font-bold text-sm flex items-center justify-center gap-2 glass-sheen press-btn"
         >
           {step < TOTAL_STEPS ? (
             <>

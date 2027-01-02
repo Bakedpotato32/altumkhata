@@ -79,17 +79,17 @@ export const RemindersModal = ({ isOpen, onClose, customers, shop, onMarkReminde
               {
                 value: 'polite',
                 label: isHi ? 'प्यार से' : 'Polite',
-                activeBgClass: 'bg-gradient-to-r from-emerald-500 to-teal-600 shadow-emerald-500/25'
+                activeBgClass: 'lg-tint-emerald'
               },
               {
                 value: 'festive',
                 label: isHi ? 'महीने वाला' : 'Monthly',
-                activeBgClass: 'bg-gradient-to-r from-blue-600 to-indigo-600 shadow-blue-500/25'
+                activeBgClass: 'lg-tint-brand'
               },
               {
                 value: 'firm',
                 label: isHi ? 'सख़्त' : 'Firm',
-                activeBgClass: 'bg-gradient-to-r from-rose-500 to-orange-500 shadow-rose-500/25'
+                activeBgClass: 'lg-tint-rose'
               }
             ]}
           />
@@ -160,7 +160,7 @@ export const RemindersModal = ({ isOpen, onClose, customers, shop, onMarkReminde
                       onMarkReminded?.(c.id);
                       sendWhatsAppReminder({ customer: c, shop, mode: tone, lang });
                     }}
-                    className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-[11px] font-extrabold flex items-center gap-1 shadow-sm active:scale-95 transition-transform"
+                    className="px-3 py-1.5 rounded-[12px] lg-pill-emerald text-white text-[11px] font-bold flex items-center gap-1 press-btn"
                   >
                     <MessageCircle className="w-3.5 h-3.5" />
                     <span>{isHi ? 'भेजें' : 'Send'}</span>
