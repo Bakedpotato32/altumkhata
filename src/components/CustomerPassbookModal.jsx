@@ -389,7 +389,7 @@ export const CustomerPassbookModal = ({
                           <div className="mt-1 space-y-0.5">
                             {tx.items.map((it, i) => (
                               <div key={i} className="text-[10px] text-ink-secondary tabular-nums">
-                                • {it.name}: {it.qty} × ₹{it.rate} = ₹{it.total}
+                                • {it.name}: {it.netQty ?? it.qty}{it.unit ? ` ${it.unit}` : ''} × ₹{it.rate}{it.priceUnit || it.unit ? `/${it.priceUnit || it.unit}` : ''} = ₹{it.total}
                               </div>
                             ))}
                           </div>

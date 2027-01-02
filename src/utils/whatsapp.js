@@ -109,6 +109,11 @@ export const buildItemizedWhatsAppBill = ({ customer, shop = {}, transactions = 
         const sign = tx.type === 'diya' ? '↑ +' : '↓ −';
         bill += `• ${txDate ? `${txDate}: ` : ''}${tx.tag} (${sign}${formatCurrency(tx.amount)})\n`;
         if (tx.note) bill += `   _${tx.note}_\n`;
+        if (Array.isArray(tx.items) && tx.items.length > 0 && !tx.note) {
+          tx.items.slice(0, 5).forEach((it) => {
+            bill += `   - ${it.name}: ${it.netQty ?? it.qty}${it.unit ? ` ${it.unit}` : ''} × ₹${it.rate} = ₹${it.total}\n`;
+          });
+        }
       });
     }
 

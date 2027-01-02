@@ -6,7 +6,10 @@ import {
   TrendingDown,
   MapPin,
   FileSpreadsheet,
-  Clock
+  Clock,
+  ShoppingBag,
+  Scale,
+  Truck
 } from 'lucide-react';
 import { GlassSegmentedControl } from './GlassSegmentedControl';
 import { CashbookView } from './CashbookView';
@@ -14,7 +17,8 @@ import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from './GlassToast';
 import { formatCurrency } from '../utils/whatsapp';
-import { exportCustomersCsv, exportTransactionsCsv } from '../utils/export';
+import { exportCustomersCsv, exportTransactionsCsv, exportSalesCsv } from '../utils/export';
+import { formatWeightSummary } from '../utils/units';
 import { triggerHaptic } from '../utils/haptics';
 
 export const ReportsView = ({
@@ -22,6 +26,7 @@ export const ReportsView = ({
   allAccounts = [],
   transactions = [],
   cashbook = [],
+  sales = [],
   onSelectCustomer,
   onAddCashbookEntry,
   onDeleteCashbookEntry
@@ -32,7 +37,7 @@ export const ReportsView = ({
   const isHi = lang === 'hi';
   const blurClass = hideBalances ? 'balance-hidden' : 'balance-visible';
 
-  const [subTab, setSubTab] = useState('analytics');
+  const [subTab, setSubTab] = useState('sales');
   const [period, setPeriod] = useState('7d');
 
   const customerIdSet = useMemo(() => new Set(customers.map((c) => c.id)), [customers]);
@@ -150,6 +155,8 @@ export const ReportsView = ({
       const res =
         kind === 'accounts'
           ? await exportCustomersCsv(allAccounts, lang)
+          : kind === 'sales'
+          ? await exportSalesCsv(sales, lang)
           : await exportTransactionsCsv(transactions, allAccounts, lang);
       if (!res?.cancelled) {
         showToast({ message: isHi ? 'CSV फाइल तैयार!' : 'CSV exported!', type: 'success' });
@@ -158,6 +165,71 @@ export const ReportsView = ({
       showToast({ message: isHi ? 'एक्सपोर्ट नहीं हुआ।' : 'Export failed.', type: 'error' });
     }
   };
+
+  const filteredSales = useMemo(() => {
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const tomorrowStart = new Date(todayStart);
+    tomorrowStart.setDate(tomorrowStart.getDate() + 1);
+    return sales.filter((s) => {
+      const sd = new Date(s.date);
+      if (Number.isNaN(sd.getTime())) return false;
+      if (period === 'today') return sd >= todayStart && sd < tomorrowStart;
+      const sDayStart = new Date(sd);
+      sDayStart.setHours(0, 0, 0, 0);
+      const diffMs = todayStart - sDayStart;
+      if (period === '7d') return diffMs >= 0 && diffMs <= 6 * 86400000;
+      if (period === '30d') return diffMs >= 0 && diffMs <= 29 * 86400000;
+      return true;
+    });
+  }, [sales, period]);
+
+  const salesStats = useMemo(() => {
+    const map = {};
+    let revenue = 0;
+    let profit = 0;
+    let discount = 0;
+    let weightKg = 0;
+    let bulkCount = 0;
+    let paidAmt = 0;
+    let dueAmt = 0;
+
+    filteredSales.forEach((s) => {
+      revenue += Number(s.grandTotal) || 0;
+      profit += Number(s.estimatedProfit) || 0;
+      discount += Number(s.discountAmt) || 0;
+      weightKg += Number(s.totalWeightKg) || 0;
+      paidAmt += Number(s.paidAmount) || 0;
+      dueAmt += Number(s.dueAmount) || 0;
+      if (s.isBulk) bulkCount += 1;
+
+      (s.items || []).forEach((it) => {
+        const key = (it.name || 'Item').trim();
+        if (!map[key]) map[key] = { name: key, revenue: 0, weightKg: 0, count: 0 };
+        map[key].revenue += Number(it.total) || 0;
+        map[key].weightKg += Number(it.weightKg) || 0;
+        map[key].count += 1;
+      });
+    });
+
+    const topItems = Object.values(map)
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, 6);
+    const maxItemRev = Math.max(1, ...topItems.map((i) => i.revenue));
+
+    return {
+      count: filteredSales.length,
+      bulkCount,
+      revenue,
+      profit,
+      discount,
+      weightKg,
+      paidAmt,
+      dueAmt,
+      topItems,
+      maxItemRev
+    };
+  }, [filteredSales]);
 
   return (
     <div className="space-y-4 pb-3">
@@ -171,13 +243,20 @@ export const ReportsView = ({
         </p>
       </div>
 
-      {/* Analytics ↔ Cashbook Switcher */}
+      {/* Sales ↔ Analytics ↔ Cashbook Switcher */}
       <GlassSegmentedControl
         layoutId="reports-subtab-seg"
+        size="sm"
         value={subTab}
         onChange={setSubTab}
         options={[
-          { value: 'analytics', label: isHi ? 'एनालिटिक्स' : 'Analytics', icon: BarChart3 },
+          {
+            value: 'sales',
+            label: isHi ? 'सेल रिपोर्ट' : 'Sales',
+            icon: ShoppingBag,
+            activeBgClass: 'lg-tint-cyan'
+          },
+          { value: 'analytics', label: isHi ? 'खाता' : 'Khata', icon: BarChart3 },
           {
             value: 'cashbook',
             label: t.cashbook,
@@ -187,7 +266,135 @@ export const ReportsView = ({
         ]}
       />
 
-      {subTab === 'cashbook' ? (
+      {subTab === 'sales' ? (
+        <div className="space-y-3.5">
+          {/* Period Filter */}
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+            {[
+              { id: 'today', label: t.today },
+              { id: '7d', label: isHi ? '7 दिन' : '7 Days' },
+              { id: '30d', label: isHi ? '30 दिन' : '30 Days' },
+              { id: 'all', label: t.filterAll }
+            ].map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => {
+                  triggerHaptic('selection');
+                  setPeriod(p.id);
+                }}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap press-btn ${
+                  period === p.id ? 'lg-pill-cyan text-white' : 'lg-pill text-ink-secondary'
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Hero Sales Revenue & Profit */}
+          <div className="rounded-[26px] p-4.5 lg-tint-cyan text-white glass-sheen space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-[0.06em] text-white/85">
+                  {isHi ? 'कुल बिक्री' : 'Total Sales Revenue'}
+                </span>
+                <div className={`text-[2.1rem] leading-tight font-extrabold tabular-nums mt-0.5 ${blurClass}`}>
+                  {formatCurrency(salesStats.revenue)}
+                </div>
+              </div>
+              <div className="text-right">
+                <span className="text-[10px] font-bold text-white/80 block">
+                  {isHi ? 'अनुमानित मुनाफा' : 'Est. Profit'}
+                </span>
+                <span className={`text-lg font-extrabold text-emerald-100 tabular-nums ${blurClass}`}>
+                  +{formatCurrency(salesStats.profit)}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-[14px] bg-black/15 border border-white/18 p-2">
+                <div className="text-[13px] font-extrabold tabular-nums">{salesStats.count}</div>
+                <div className="text-[9px] text-white/85 font-semibold">{isHi ? 'बिल' : 'Bills'}</div>
+              </div>
+              <div className="rounded-[14px] bg-black/15 border border-white/18 p-2">
+                <div className="text-[13px] font-extrabold tabular-nums inline-flex items-center gap-0.5">
+                  <Truck className="w-3 h-3" />
+                  {salesStats.bulkCount}
+                </div>
+                <div className="text-[9px] text-white/85 font-semibold">{isHi ? 'थोक' : 'Bulk'}</div>
+              </div>
+              <div className="rounded-[14px] bg-black/15 border border-white/18 p-2">
+                <div className="text-[11px] font-extrabold tabular-nums truncate">
+                  {formatWeightSummary(salesStats.weightKg, lang) || '0 kg'}
+                </div>
+                <div className="text-[9px] text-white/85 font-semibold">{isHi ? 'वज़न' : 'Sold Wt'}</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Collected vs Credit Split */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="lg-surface rounded-[20px] p-3">
+              <span className="text-[10px] font-bold text-ink-muted block">{isHi ? 'कैश/UPI मिला' : 'Paid Collected'}</span>
+              <span className={`text-[16px] font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums ${blurClass}`}>
+                {formatCurrency(salesStats.paidAmt)}
+              </span>
+            </div>
+            <div className="lg-surface rounded-[20px] p-3">
+              <span className="text-[10px] font-bold text-ink-muted block">{isHi ? 'बिल उधार बाकी' : 'Bill Credit Due'}</span>
+              <span className={`text-[16px] font-extrabold text-rose-600 dark:text-rose-400 tabular-nums ${blurClass}`}>
+                {formatCurrency(salesStats.dueAmt)}
+              </span>
+            </div>
+          </div>
+
+          {/* Top Selling Items */}
+          {salesStats.topItems.length === 0 ? (
+            <div className="lg-surface rounded-[24px] p-8 text-center text-xs font-semibold text-ink-muted">
+              {isHi ? 'इस अवधि में कोई सेल बिल नहीं है।' : 'No sales bills in this period yet.'}
+            </div>
+          ) : (
+            <section className="lg-surface rounded-[24px] p-4 space-y-3">
+              <h3 className="text-[13px] font-bold text-ink flex items-center gap-1.5">
+                <Scale className="w-3.5 h-3.5 text-amber-500" />
+                <span>{isHi ? 'सबसे ज़्यादा बिकने वाले आइटम' : 'Top Selling Items'}</span>
+              </h3>
+              {salesStats.topItems.map((it) => (
+                <div key={it.name} className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px] gap-2 tabular-nums">
+                    <span className="font-bold text-ink truncate">
+                      {it.name}
+                      {it.weightKg > 0 && (
+                        <span className="ml-1.5 text-[9.5px] font-bold text-amber-600 dark:text-amber-300">
+                          ({formatWeightSummary(it.weightKg, lang)})
+                        </span>
+                      )}
+                    </span>
+                    <span className={`font-extrabold text-ink shrink-0 ${blurClass}`}>{formatCurrency(it.revenue)}</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-slate-500/14 dark:bg-white/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500"
+                      style={{ width: `${Math.max(5, (it.revenue / salesStats.maxItemRev) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </section>
+          )}
+
+          <button
+            type="button"
+            onClick={() => handleExport('sales')}
+            className="w-full py-3 rounded-[18px] lg-pill text-ink font-bold text-xs flex items-center justify-center gap-1.5 press-btn"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
+            <span>{isHi ? 'सेल बिल CSV डाउनलोड करें' : 'Export Sales CSV'}</span>
+          </button>
+        </div>
+      ) : subTab === 'cashbook' ? (
         <CashbookView
           cashbook={cashbook}
           transactions={customerTxs}

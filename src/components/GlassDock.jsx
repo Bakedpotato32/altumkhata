@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
-import { Home, Users, History, BarChart3, SlidersHorizontal, Plus } from 'lucide-react';
+import { Home, ShoppingBag, Users, BarChart3, SlidersHorizontal, Plus } from 'lucide-react';
 import { triggerHaptic } from '../utils/haptics';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -46,8 +46,8 @@ export const GlassDock = ({ currentTab, setTab, onQuickAdd }) => {
 
   const tabs = [
     { id: 'home', label: t.dockHome, icon: Home },
+    { id: 'sell', label: t.dockSell, icon: ShoppingBag },
     { id: 'customers', label: t.dockLedger, icon: Users },
-    { id: 'history', label: t.dockHistory, icon: History },
     { id: 'reports', label: t.dockReports, icon: BarChart3 },
     { id: 'settings', label: t.dockSettings, icon: SlidersHorizontal }
   ];
@@ -305,6 +305,7 @@ export const GlassDock = ({ currentTab, setTab, onQuickAdd }) => {
                 }}
                 type="button"
                 aria-current={isActive ? 'page' : undefined}
+                data-tab={tab.id}
                 data-highlighted={isActive ? 'true' : 'false'}
                 data-scrubbing="false"
                 onClick={() => {
@@ -334,7 +335,7 @@ export const GlassDock = ({ currentTab, setTab, onQuickAdd }) => {
           onQuickAdd();
         }}
         aria-label={t.dockAdd}
-        className="w-[54px] h-[54px] rounded-full lg-tint-brand text-white flex items-center justify-center shrink-0 glass-sheen press-btn"
+        className="w-[54px] h-[54px] rounded-full lg-tint-sunset text-white flex items-center justify-center shrink-0 glass-sheen press-btn"
       >
         <Plus className="w-6 h-6 stroke-[2.5]" />
       </button>

@@ -63,15 +63,17 @@ const shareOrDownloadTextFile = async ({ filename, content, mimeType, title }) =
   return { method: 'web', cancelled: false };
 };
 
-export const exportJsonBackup = async ({ shop, customers, transactions, cashbook = [] }) => {
+export const exportJsonBackup = async ({ shop, customers, transactions, cashbook = [], catalog = [], sales = [] }) => {
   const payload = {
     app: 'AltumKhata',
-    schemaVersion: 2,
+    schemaVersion: 3,
     exportedAt: new Date().toISOString(),
     shop,
     customers,
     transactions,
-    cashbook
+    cashbook,
+    catalog,
+    sales
   };
   const dateStamp = new Date().toISOString().slice(0, 10);
   const filename = `AltumKhata_Backup_${dateStamp}.json`;
@@ -94,9 +96,11 @@ export const parseAndValidateBackup = (rawText) => {
   const customers = Array.isArray(parsed.customers) ? parsed.customers : [];
   const transactions = Array.isArray(parsed.transactions) ? parsed.transactions : [];
   const cashbook = Array.isArray(parsed.cashbook) ? parsed.cashbook : [];
+  const catalog = Array.isArray(parsed.catalog) ? parsed.catalog : [];
+  const sales = Array.isArray(parsed.sales) ? parsed.sales : [];
   const shop = parsed.shop && typeof parsed.shop === 'object' ? parsed.shop : null;
 
-  if (!shop && customers.length === 0 && transactions.length === 0 && cashbook.length === 0) {
+  if (!shop && customers.length === 0 && transactions.length === 0 && cashbook.length === 0 && catalog.length === 0 && sales.length === 0) {
     throw new Error('Backup file appears to be empty');
   }
 
@@ -105,11 +109,15 @@ export const parseAndValidateBackup = (rawText) => {
     customers,
     transactions,
     cashbook,
+    catalog,
+    sales,
     exportedAt: parsed.exportedAt || null,
     counts: {
       customers: customers.length,
       transactions: transactions.length,
-      cashbook: cashbook.length
+      cashbook: cashbook.length,
+      catalog: catalog.length,
+      sales: sales.length
     }
   };
 };
@@ -192,6 +200,53 @@ export const exportTransactionsCsv = async (transactions, accounts, lang = 'hi')
     content: '\uFEFF' + csv,
     mimeType: 'text/csv;charset=utf-8;',
     title: 'AltumKhata Ledger CSV'
+  });
+};
+
+export const exportSalesCsv = async (sales = [], lang = 'hi') => {
+  const headers =
+    lang === 'hi'
+      ? ['बिल नं.', 'तारीख', 'ग्राहक', 'फ़ोन', 'थोक', 'आइटम्स', 'कुल वज़न (kg)', 'सबटोटल', 'छूट', 'GST', 'अतिरिक्त चार्ज', 'कुल बिल', 'पेड', 'बाकी', 'स्टेटस', 'मोड', 'अनुमानित मुनाफा']
+      : ['Invoice No', 'Date', 'Customer', 'Phone', 'Bulk', 'Items', 'Total Weight (kg)', 'Subtotal', 'Discount', 'GST', 'Extra Charges', 'Grand Total', 'Paid', 'Due', 'Status', 'Mode', 'Est. Profit'];
+
+  const sorted = [...sales].sort(
+    (a, b) => (new Date(b.date).getTime() || 0) - (new Date(a.date).getTime() || 0)
+  );
+  const rows = sorted.map((s) => {
+    const d = new Date(s.date);
+    const dateLabel = Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-IN');
+    const itemSummary = (s.items || [])
+      .map((it) => `${it.name} (${it.netQty ?? it.qty}${it.unit || ''})`)
+      .join('; ');
+    return [
+      csvEscape(s.invoiceNo || ''),
+      csvEscape(dateLabel),
+      csvEscape(s.customerName || (lang === 'hi' ? 'कैश ग्राहक' : 'Walk-in')),
+      csvEscape(s.customerPhone || ''),
+      s.isBulk ? 'YES' : 'NO',
+      csvEscape(itemSummary),
+      Number(s.totalWeightKg || 0),
+      Number(s.subtotal || 0),
+      Number(s.discountAmt || 0),
+      Number(s.taxAmount || 0),
+      Number(s.extraCharges || 0),
+      Number(s.grandTotal || 0),
+      Number(s.paidAmount || 0),
+      Number(s.dueAmount || 0),
+      csvEscape(s.paymentStatus || ''),
+      csvEscape(s.paymentMode || ''),
+      Number(s.estimatedProfit || 0)
+    ];
+  });
+
+  const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+  const dateStamp = new Date().toISOString().slice(0, 10);
+
+  return shareOrDownloadTextFile({
+    filename: `AltumKhata_Sales_${dateStamp}.csv`,
+    content: '\uFEFF' + csv,
+    mimeType: 'text/csv;charset=utf-8;',
+    title: 'AltumKhata Sales CSV'
   });
 };
 

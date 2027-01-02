@@ -6,138 +6,192 @@ import { formatCurrency } from './whatsapp';
 export const PERMANENT_WATERMARK = 'AltumKhata • Made by Karan with love';
 export const PERMANENT_WATERMARK_EMOJI = 'AltumKhata • Made by Karan with love 💕';
 
+/**
+ * 8 Minimal, Boutique-Quality Receipt Types
+ */
 export const RECEIPT_STYLES = [
   {
-    id: 'glass',
-    labelHi: 'लिक्विड ग्लास',
-    labelEn: 'Liquid Glass',
-    descHi: 'चमकता ग्लास + आसान नंबर पिल्स',
-    descEn: 'Frosted aurora glass & crisp pills',
-    supportsAccent: true
+    id: 'minimal',
+    labelHi: 'प्योर व्हाइट',
+    labelEn: 'Pure White',
+    descHi: 'साफ़ बुटीक व्हाइट & बड़ा QR',
+    descEn: 'Clean Stripe-style white',
+    supportsAccent: true,
+    swatch: '#ffffff'
   },
   {
-    id: 'mono',
-    labelHi: 'मोनोक्रोम',
-    labelEn: 'Monochrome',
-    descHi: 'साफ़ ब्लैक & व्हाइट प्रिंट लुक',
-    descEn: 'Crisp B&W minimal print look',
-    supportsAccent: false
+    id: 'glass',
+    labelHi: 'सॉफ्ट ग्लास',
+    labelEn: 'Soft Glass',
+    descHi: 'हल्का पेस्टल ग्लो & फ़्रॉस्टेड कार्ड',
+    descEn: 'Airy frosted pastel glow',
+    supportsAccent: true,
+    swatch: 'linear-gradient(135deg,#dbeafe,#ede9fe,#fce7f3)'
+  },
+  {
+    id: 'editorial',
+    labelHi: 'वॉर्म आइवरी',
+    labelEn: 'Warm Ivory',
+    descHi: 'क्रीम पेपर & प्रीमियम सेरिफ़ लुक',
+    descEn: 'Luxury warm cream paper',
+    supportsAccent: true,
+    swatch: '#fbf7ee'
+  },
+  {
+    id: 'mint',
+    labelHi: 'फ़्रेश मिंट',
+    labelEn: 'Fresh Mint',
+    descHi: 'साफ़ ग्रीन टिंट & शांत लुक',
+    descEn: 'Calm botanical ledger',
+    supportsAccent: false,
+    swatch: 'linear-gradient(135deg,#ecfdf5,#d1fae5)'
+  },
+  {
+    id: 'midnight',
+    labelHi: 'मिडनाइट डार्क',
+    labelEn: 'Midnight',
+    descHi: 'स्लीक डार्क OLED & ब्राइट QR',
+    descEn: 'Sleek obsidian dark card',
+    supportsAccent: true,
+    swatch: 'linear-gradient(135deg,#0f172a,#1e1b4b)'
   },
   {
     id: 'classic',
-    labelHi: 'क्लासिक बिल',
-    labelEn: 'Classic Invoice',
-    descHi: 'फ़ॉर्मल बिज़नेस बिल और टेबल',
-    descEn: 'Clean formal business invoice',
-    supportsAccent: true
+    labelHi: 'क्लासिक स्ट्राइप',
+    labelEn: 'Accent Stripe',
+    descHi: 'टॉप कलर पट्टी & फ़ॉर्मल बिल',
+    descEn: 'Crisp top accent bar',
+    supportsAccent: true,
+    swatch: 'linear-gradient(180deg,#4f46e5 0%,#4f46e5 24%,#ffffff 24%)'
   },
   {
     id: 'thermal',
     labelHi: 'थर्मल पर्ची',
-    labelEn: 'Thermal Slip',
-    descHi: 'दुकान की कटिंग प्रिंट पर्ची',
-    descEn: 'Compact POS receipt tape',
-    supportsAccent: false
+    labelEn: 'POS Slip',
+    descHi: 'दुकान की कटिंग टेप पर्ची',
+    descEn: 'Warm dashed paper tape',
+    supportsAccent: false,
+    swatch: '#fffdf4'
   },
   {
-    id: 'royal',
-    labelHi: 'रॉयल इंडिगो',
-    labelEn: 'Royal Indigo',
-    descHi: 'डार्क प्रीमियम हेडर और बोल्ड टोटल',
-    descEn: 'Premium dark header & bold total',
-    supportsAccent: true
+    id: 'mono',
+    labelHi: 'इंक प्रिंट B&W',
+    labelEn: 'Ink Print',
+    descHi: 'शार्प ब्लैक & व्हाइट प्रिंट',
+    descEn: 'Crisp B&W print ready',
+    supportsAccent: false,
+    swatch: 'linear-gradient(135deg,#ffffff 50%,#18181b 50%)'
   }
 ];
 
+/**
+ * 6 Rich Accent Palettes
+ */
 export const RECEIPT_ACCENTS = [
   {
     id: 'ocean',
-    labelHi: 'ओशन ब्लू',
+    labelHi: 'ओशन',
     labelEn: 'Ocean',
-    swatch: 'linear-gradient(135deg, #0ea5e9 0%, #2563eb 52%, #6366f1 100%)',
+    swatch: 'linear-gradient(135deg, #06b6d4 0%, #2563eb 55%, #4f46e5 100%)',
     primary: '#2563eb',
     primaryDark: '#1d4ed8',
-    primaryEnd: '#6366f1',
-    headerStops: ['#1d4ed8', '#4338ca', '#7c3aed'],
-    pageStops: ['#dbeafe', '#e0e7ff', '#f3e8ff', '#d1fae5'],
-    blobs: [
-      'rgba(14,165,233,0.42)',
-      'rgba(99,102,241,0.38)',
-      'rgba(236,72,153,0.22)',
-      'rgba(16,185,129,0.26)'
-    ],
-    soft: 'rgba(37,99,235,0.12)',
+    soft: 'rgba(37,99,235,0.10)',
     softBorder: 'rgba(37,99,235,0.28)',
-    textOnSoft: '#1d4ed8',
-    royalHeaderStops: ['#0f172a', '#1e1b4b', '#4338ca'],
-    royalAccent: '#fbbf24'
+    pageStops: ['#e0f2fe', '#e0e7ff', '#f3e8ff'],
+    darkAccent: '#38bdf8'
   },
   {
     id: 'emerald',
     labelHi: 'एमरल्ड',
     labelEn: 'Emerald',
-    swatch: 'linear-gradient(135deg, #10b981 0%, #059669 52%, #0d9488 100%)',
+    swatch: 'linear-gradient(135deg, #10b981 0%, #059669 55%, #0d9488 100%)',
     primary: '#059669',
     primaryDark: '#047857',
-    primaryEnd: '#0d9488',
-    headerStops: ['#047857', '#0d9488', '#0284c7'],
-    pageStops: ['#d1fae5', '#ccfbf1', '#e0f2fe', '#fef9c3'],
-    blobs: [
-      'rgba(16,185,129,0.38)',
-      'rgba(20,184,166,0.34)',
-      'rgba(14,165,233,0.24)',
-      'rgba(250,204,21,0.18)'
-    ],
-    soft: 'rgba(5,150,105,0.12)',
+    soft: 'rgba(5,150,105,0.10)',
     softBorder: 'rgba(5,150,105,0.28)',
-    textOnSoft: '#047857',
-    royalHeaderStops: ['#022c22', '#064e3b', '#0f766e'],
-    royalAccent: '#fde047'
+    pageStops: ['#d1fae5', '#ccfbf1', '#e0f2fe'],
+    darkAccent: '#34d399'
   },
   {
     id: 'sunset',
     labelHi: 'सनसेट',
     labelEn: 'Sunset',
-    swatch: 'linear-gradient(135deg, #f43f5e 0%, #e11d48 52%, #ea580c 100%)',
-    primary: '#e11d48',
-    primaryDark: '#be123c',
-    primaryEnd: '#ea580c',
-    headerStops: ['#be123c', '#e11d48', '#ea580c'],
-    pageStops: ['#ffe4e6', '#ffedd5', '#fce7f3', '#fef3c7'],
-    blobs: [
-      'rgba(244,63,94,0.34)',
-      'rgba(249,115,22,0.28)',
-      'rgba(236,72,153,0.24)',
-      'rgba(251,191,36,0.22)'
-    ],
-    soft: 'rgba(225,29,72,0.11)',
-    softBorder: 'rgba(225,29,72,0.26)',
-    textOnSoft: '#be123c',
-    royalHeaderStops: ['#1c1917', '#4c0519', '#9a3412'],
-    royalAccent: '#fcd34d'
+    swatch: 'linear-gradient(135deg, #f97316 0%, #f43f5e 55%, #c026d3 100%)',
+    primary: '#ea580c',
+    primaryDark: '#c2410c',
+    soft: 'rgba(234,88,12,0.10)',
+    softBorder: 'rgba(234,88,12,0.28)',
+    pageStops: ['#ffedd5', '#ffe4e6', '#fae8ff'],
+    darkAccent: '#fb923c'
   },
   {
     id: 'violet',
     labelHi: 'वॉयलेट',
     labelEn: 'Violet',
-    swatch: 'linear-gradient(135deg, #8b5cf6 0%, #7c3aed 52%, #c026d3 100%)',
+    swatch: 'linear-gradient(135deg, #8b5cf6 0%, #7c3aed 55%, #c026d3 100%)',
     primary: '#7c3aed',
     primaryDark: '#6d28d9',
-    primaryEnd: '#c026d3',
-    headerStops: ['#5b21b6', '#7c3aed', '#c026d3'],
-    pageStops: ['#ede9fe', '#fae8ff', '#e0e7ff', '#dbeafe'],
-    blobs: [
-      'rgba(139,92,246,0.36)',
-      'rgba(192,38,211,0.26)',
-      'rgba(99,102,241,0.28)',
-      'rgba(56,189,248,0.20)'
-    ],
-    soft: 'rgba(124,58,237,0.12)',
+    soft: 'rgba(124,58,237,0.10)',
     softBorder: 'rgba(124,58,237,0.28)',
-    textOnSoft: '#6d28d9',
-    royalHeaderStops: ['#0f0a1f', '#2e1065', '#6b21a8'],
-    royalAccent: '#f9a8d4'
+    pageStops: ['#ede9fe', '#fae8ff', '#e0e7ff'],
+    darkAccent: '#c084fc'
+  },
+  {
+    id: 'rose',
+    labelHi: 'रोज़',
+    labelEn: 'Rose',
+    swatch: 'linear-gradient(135deg, #fb7185 0%, #e11d48 55%, #be123c 100%)',
+    primary: '#e11d48',
+    primaryDark: '#be123c',
+    soft: 'rgba(225,29,72,0.10)',
+    softBorder: 'rgba(225,29,72,0.28)',
+    pageStops: ['#ffe4e6', '#fce7f3', '#fff1f2'],
+    darkAccent: '#fb7185'
+  },
+  {
+    id: 'slate',
+    labelHi: 'ग्रेफाइट',
+    labelEn: 'Slate',
+    swatch: 'linear-gradient(135deg, #334155 0%, #0f172a 100%)',
+    primary: '#0f172a',
+    primaryDark: '#020617',
+    soft: 'rgba(15,23,42,0.08)',
+    softBorder: 'rgba(15,23,42,0.22)',
+    pageStops: ['#e2e8f0', '#f1f5f9', '#e2e8f0'],
+    darkAccent: '#cbd5e1'
   }
+];
+
+export const BADGE_PRESETS = {
+  hi: ['', 'कैश मेमो', 'टैक्स इनवॉइस', 'एस्टीमेट बिल', 'खाता पर्ची', 'थोक बिल'],
+  en: ['', 'CASH MEMO', 'TAX INVOICE', 'ESTIMATE', 'STATEMENT', 'WHOLESALE']
+};
+
+export const STAMP_OPTIONS = [
+  { id: 'none', labelHi: 'कोई नहीं', labelEn: 'None' },
+  { id: 'auto', labelHi: 'ऑटो', labelEn: 'Auto' },
+  { id: 'paid', labelHi: 'PAID', labelEn: 'PAID' },
+  { id: 'due', labelHi: 'DUE', labelEn: 'DUE' },
+  { id: 'original', labelHi: 'ORIGINAL', labelEn: 'ORIGINAL' },
+  { id: 'verified', labelHi: 'VERIFIED', labelEn: 'VERIFIED' }
+];
+
+export const QR_SIZES = [
+  { id: 'compact', labelHi: 'छोटा', labelEn: 'Compact', previewPx: 148, canvasPx: 230 },
+  { id: 'large', labelHi: 'बड़ा', labelEn: 'Large', previewPx: 212, canvasPx: 336 },
+  { id: 'xl', labelHi: 'बहुत बड़ा', labelEn: 'XL Poster', previewPx: 248, canvasPx: 420 }
+];
+
+export const QR_FRAMES = [
+  { id: 'clean', labelHi: 'क्लीन', labelEn: 'Clean' },
+  { id: 'halo', labelHi: 'सॉफ्ट कार्ड', labelEn: 'Soft Card' },
+  { id: 'corners', labelHi: 'स्कैन कॉर्नर', labelEn: 'Scan Corners' }
+];
+
+export const FONT_VIBES = [
+  { id: 'sans', labelHi: 'मॉडर्न', labelEn: 'Modern' },
+  { id: 'serif', labelHi: 'क्लासिक', labelEn: 'Serif' },
+  { id: 'mono', labelHi: 'स्लिप', labelEn: 'Mono' }
 ];
 
 export const FOOTER_PRESETS = {
@@ -155,12 +209,34 @@ export const FOOTER_PRESETS = {
   ]
 };
 
+export const QR_CAPTION_PRESETS = {
+  hi: [
+    'स्कैन करके Pay करें',
+    'GPay / PhonePe से तुरंत पे करें',
+    'कृपया QR स्कैन कर हिसाब क्लियर करें'
+  ],
+  en: [
+    'Scan & Pay',
+    'Instant UPI Payment',
+    'Scan to clear balance easily'
+  ]
+};
+
 export const DEFAULT_RECEIPT_PREFS = {
   mode: 'full', // 'full' | 'latest'
   periodLimit: 10, // 5 | 10 | 20 | 0 (all)
   density: 'comfortable', // 'comfortable' | 'compact'
-  accent: 'ocean', // 'ocean' | 'emerald' | 'sunset' | 'violet'
+  accent: 'ocean', // ocean | emerald | sunset | violet | rose | slate
   langOverride: 'auto', // 'auto' | 'hi' | 'en'
+  headerAlign: 'split', // 'split' | 'centered'
+  fontVibe: 'sans', // 'sans' | 'serif' | 'mono'
+  corners: 'rounded', // 'rounded' | 'sharp'
+  currencyStyle: 'symbol', // 'symbol' (₹) | 'rs' (Rs.)
+  badgeText: '', // optional custom badge e.g. 'CASH MEMO'
+  stamp: 'none', // 'none' | 'auto' | 'paid' | 'due' | 'original' | 'verified'
+  qrSize: 'large', // 'compact' | 'large' | 'xl'
+  qrFrame: 'corners', // 'clean' | 'halo' | 'corners'
+  qrCaption: '',
   showCustomerPhoto: true,
   showShopLogo: true,
   showShopInfo: true,
@@ -170,12 +246,17 @@ export const DEFAULT_RECEIPT_PREFS = {
   showNotes: true,
   showPaymentMode: true,
   showEarlierSummary: true,
-  showLegend: true,
+  showLegend: false,
   showQr: true,
+  showUpiId: true,
+  showAppsLine: true,
   showDueDate: true,
   showCreditBar: false,
   showReceiptNo: true,
-  showSignature: false
+  showTime: false,
+  showSignature: false,
+  showWeightSummary: true,
+  showDiscountBreakdown: true
 };
 
 export const mergeReceiptPrefs = (saved = {}) => ({
@@ -183,350 +264,288 @@ export const mergeReceiptPrefs = (saved = {}) => ({
   ...(saved && typeof saved === 'object' ? saved : {})
 });
 
-export const resolveReceiptTheme = (styleId = 'glass', accentId = 'ocean') => {
-  const accent = RECEIPT_ACCENTS.find((a) => a.id === accentId) || RECEIPT_ACCENTS[0];
-  const baseFont = "'Plus Jakarta Sans', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, sans-serif";
-  const monoFont = "ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, 'Noto Sans Devanagari', monospace";
+export const formatReceiptMoney = (amount, currencyStyle = 'symbol') => {
+  const num = Number(amount) || 0;
+  if (currencyStyle === 'rs') {
+    return `Rs. ${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(num)}`;
+  }
+  return formatCurrency(num);
+};
 
-  if (styleId === 'mono') {
+export const getFontFamilyForVibe = (fontVibe = 'sans', isThermal = false) => {
+  if (isThermal || fontVibe === 'mono') {
+    return "ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, 'Noto Sans Devanagari', monospace";
+  }
+  if (fontVibe === 'serif') {
+    return "Georgia, 'Times New Roman', 'Noto Sans Devanagari', serif";
+  }
+  return "'Plus Jakarta Sans', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, sans-serif";
+};
+
+export const getQrSizeSpec = (qrSizeId = 'large') =>
+  QR_SIZES.find((s) => s.id === qrSizeId) || QR_SIZES[1];
+
+export const resolveReceiptTheme = (styleId = 'minimal', accentId = 'ocean', prefs = {}) => {
+  const accent = RECEIPT_ACCENTS.find((a) => a.id === accentId) || RECEIPT_ACCENTS[0];
+  const isMono = styleId === 'mono';
+  const isThermal = styleId === 'thermal';
+  const isGlass = styleId === 'glass';
+  const isEditorial = styleId === 'editorial';
+  const isMint = styleId === 'mint';
+  const isMidnight = styleId === 'midnight';
+  const isClassic = styleId === 'classic';
+  const isMinimal = !isMono && !isThermal && !isGlass && !isEditorial && !isMint && !isMidnight && !isClassic;
+
+  const fontFamily = getFontFamilyForVibe(
+    isEditorial && (!prefs.fontVibe || prefs.fontVibe === 'sans') ? 'serif' : prefs.fontVibe || 'sans',
+    isThermal
+  );
+
+  if (isMidnight) {
+    return {
+      id: 'midnight',
+      isDark: true,
+      isMono: false,
+      isThermal: false,
+      isGlass: false,
+      isClassic: false,
+      isEditorial: false,
+      isMint: false,
+      isMinimal: false,
+      photoGrayscale: false,
+      fontFamily,
+      outerBg: 'linear-gradient(155deg, #020617 0%, #0f172a 60%, #1e1b4b 100%)',
+      pageStops: ['#020617', '#0f172a', '#1e1b4b'],
+      cardBg: '#0f172a',
+      cardBorder: 'rgba(255,255,255,0.14)',
+      cardBorderWidth: 1.4,
+      ink: '#f8fafc',
+      muted: '#94a3b8',
+      hairline: 'rgba(255,255,255,0.12)',
+      accent: accent.darkAccent,
+      accentSoft: 'rgba(255,255,255,0.08)',
+      dueColor: '#fb7185',
+      paidColor: '#34d399',
+      topBar: `linear-gradient(90deg, ${accent.darkAccent}, #a78bfa)`,
+      qrHaloBg: 'rgba(255,255,255,0.08)',
+      watermarkColor: '#64748b'
+    };
+  }
+
+  if (isMono) {
     return {
       id: 'mono',
+      isDark: false,
       isMono: true,
       isThermal: false,
       isGlass: false,
       isClassic: false,
-      isRoyal: false,
+      isEditorial: false,
+      isMint: false,
+      isMinimal: false,
       photoGrayscale: true,
-      fontFamily: baseFont,
-      pageBg: '#f4f4f5',
-      pageStops: ['#ffffff', '#fafafa'],
-      sheetBg: '#ffffff',
-      sheetBorder: '#111111',
-      sheetBorderWidth: 2,
-      sheetRadius: 20,
-      headerBg: '#ffffff',
-      headerStops: ['#ffffff', '#ffffff'],
-      headerInk: '#09090b',
-      headerSub: '#52525b',
-      headerBorder: '#111111',
-      heroBg: '#09090b',
-      heroInk: '#ffffff',
-      heroSub: '#d4d4d8',
-      heroBorder: '#09090b',
-      heroClearedBg: '#f4f4f5',
-      heroClearedInk: '#09090b',
-      heroClearedBorder: '#111111',
-      cardBg: '#fafafa',
-      cardBorder: '#d4d4d8',
-      cardSolidBg: '#ffffff',
+      fontFamily,
+      outerBg: '#f4f4f5',
+      pageStops: ['#f4f4f5', '#f4f4f5'],
+      cardBg: '#ffffff',
+      cardBorder: '#09090b',
+      cardBorderWidth: 2,
       ink: '#09090b',
-      inkSecondary: '#27272a',
-      inkMuted: '#52525b',
-      divider: '#d4d4d8',
-      dividerDashed: false,
+      muted: '#52525b',
+      hairline: 'rgba(9,9,11,0.16)',
       accent: '#09090b',
       accentSoft: '#f4f4f5',
-      accentBorder: '#a1a1aa',
-      accentText: '#09090b',
-      gaveBg: '#f4f4f5',
-      gaveBorder: '#71717a',
-      gaveText: '#09090b',
-      gaveSolid: '#18181b',
-      gaveSolidInk: '#ffffff',
-      paidBg: '#ffffff',
-      paidBorder: '#18181b',
-      paidText: '#09090b',
-      paidSolid: '#e4e4e7',
-      paidSolidInk: '#09090b',
-      dueBg: '#09090b',
-      dueBorder: '#09090b',
-      dueText: '#ffffff',
-      rowGaveBg: '#fafafa',
-      rowGaveBorder: '#d4d4d8',
-      rowPaidBg: '#ffffff',
-      rowPaidBorder: '#a1a1aa',
-      balPillBg: '#f4f4f5',
-      balPillBorder: '#a1a1aa',
-      balPillText: '#09090b',
-      badgeBg: '#09090b',
-      badgeText: '#ffffff',
-      qrBorder: '#09090b',
-      watermarkColor: '#52525b',
-      blobs: []
+      dueColor: '#09090b',
+      paidColor: '#09090b',
+      topBar: null,
+      qrHaloBg: '#f4f4f5',
+      watermarkColor: '#52525b'
     };
   }
 
-  if (styleId === 'thermal') {
+  if (isThermal) {
     return {
       id: 'thermal',
+      isDark: false,
       isMono: false,
       isThermal: true,
       isGlass: false,
       isClassic: false,
-      isRoyal: false,
+      isEditorial: false,
+      isMint: false,
+      isMinimal: false,
       photoGrayscale: true,
-      fontFamily: monoFont,
-      pageBg: '#fef9e7',
-      pageStops: ['#fffdf4', '#fef7dc'],
-      sheetBg: '#fffdf4',
-      sheetBorder: '#a8a29e',
-      sheetBorderWidth: 1.5,
-      sheetRadius: 6,
-      headerBg: '#fef3c7',
-      headerStops: ['#fef3c7', '#fef3c7'],
-      headerInk: '#1c1917',
-      headerSub: '#57534e',
-      headerBorder: '#78716c',
-      heroBg: '#1c1917',
-      heroInk: '#fffdf4',
-      heroSub: '#d6d3d1',
-      heroBorder: '#1c1917',
-      heroClearedBg: '#ecfccb',
-      heroClearedInk: '#1a2e05',
-      heroClearedBorder: '#65a30d',
-      cardBg: '#fdf8e6',
+      fontFamily,
+      outerBg: '#efeadd',
+      pageStops: ['#f7f1de', '#efeadd'],
+      cardBg: '#fffdf4',
       cardBorder: '#a8a29e',
-      cardSolidBg: '#fffef8',
+      cardBorderWidth: 1.2,
       ink: '#1c1917',
-      inkSecondary: '#292524',
-      inkMuted: '#57534e',
-      divider: '#78716c',
-      dividerDashed: true,
+      muted: '#78716c',
+      hairline: 'rgba(120,113,108,0.36)',
       accent: '#1c1917',
       accentSoft: '#f5f0db',
-      accentBorder: '#78716c',
-      accentText: '#1c1917',
-      gaveBg: '#fef2e8',
-      gaveBorder: '#a8a29e',
-      gaveText: '#1c1917',
-      gaveSolid: '#1c1917',
-      gaveSolidInk: '#fffdf4',
-      paidBg: '#f5f7ec',
-      paidBorder: '#a8a29e',
-      paidText: '#1c1917',
-      paidSolid: '#e7e5e4',
-      paidSolidInk: '#1c1917',
-      dueBg: '#1c1917',
-      dueBorder: '#1c1917',
-      dueText: '#fffdf4',
-      rowGaveBg: '#fffef8',
-      rowGaveBorder: '#d6d3d1',
-      rowPaidBg: '#f7f5eb',
-      rowPaidBorder: '#a8a29e',
-      balPillBg: '#f5f0db',
-      balPillBorder: '#a8a29e',
-      balPillText: '#1c1917',
-      badgeBg: '#1c1917',
-      badgeText: '#fffdf4',
-      qrBorder: '#78716c',
-      watermarkColor: '#57534e',
-      blobs: []
+      dueColor: '#1c1917',
+      paidColor: '#365314',
+      topBar: null,
+      qrHaloBg: '#f5f0db',
+      watermarkColor: '#78716c'
     };
   }
 
-  if (styleId === 'classic') {
+  if (isEditorial) {
     return {
-      id: 'classic',
-      isMono: false,
-      isThermal: false,
-      isGlass: false,
-      isClassic: true,
-      isRoyal: false,
-      photoGrayscale: false,
-      fontFamily: baseFont,
-      pageBg: '#f1f5f9',
-      pageStops: ['#f8fafc', '#e2e8f0'],
-      sheetBg: '#ffffff',
-      sheetBorder: accent.primary,
-      sheetBorderWidth: 2,
-      sheetRadius: 20,
-      headerBg: accent.primary,
-      headerStops: [accent.primaryDark, accent.primary],
-      headerInk: '#ffffff',
-      headerSub: 'rgba(255,255,255,0.88)',
-      headerBorder: accent.primaryDark,
-      heroBg: accent.soft,
-      heroInk: '#0f172a',
-      heroSub: '#475569',
-      heroBorder: accent.softBorder,
-      heroClearedBg: '#ecfdf5',
-      heroClearedInk: '#065f46',
-      heroClearedBorder: '#6ee7b7',
-      cardBg: '#f8fafc',
-      cardBorder: '#cbd5e1',
-      cardSolidBg: '#ffffff',
-      ink: '#0f172a',
-      inkSecondary: '#334155',
-      inkMuted: '#64748b',
-      divider: '#cbd5e1',
-      dividerDashed: false,
-      accent: accent.primary,
-      accentSoft: accent.soft,
-      accentBorder: accent.softBorder,
-      accentText: accent.textOnSoft,
-      gaveBg: '#fff1f2',
-      gaveBorder: '#fda4af',
-      gaveText: '#be123c',
-      gaveSolid: '#e11d48',
-      gaveSolidInk: '#ffffff',
-      paidBg: '#ecfdf5',
-      paidBorder: '#6ee7b7',
-      paidText: '#047857',
-      paidSolid: '#059669',
-      paidSolidInk: '#ffffff',
-      dueBg: accent.primary,
-      dueBorder: accent.primaryDark,
-      dueText: '#ffffff',
-      rowGaveBg: '#ffffff',
-      rowGaveBorder: '#e2e8f0',
-      rowPaidBg: '#f0fdf4',
-      rowPaidBorder: '#bbf7d0',
-      balPillBg: '#f1f5f9',
-      balPillBorder: '#cbd5e1',
-      balPillText: '#0f172a',
-      badgeBg: accent.primary,
-      badgeText: '#ffffff',
-      qrBorder: accent.primary,
-      watermarkColor: '#64748b',
-      blobs: []
-    };
-  }
-
-  if (styleId === 'royal') {
-    return {
-      id: 'royal',
+      id: 'editorial',
+      isDark: false,
       isMono: false,
       isThermal: false,
       isGlass: false,
       isClassic: false,
-      isRoyal: true,
+      isEditorial: true,
+      isMint: false,
+      isMinimal: false,
       photoGrayscale: false,
-      fontFamily: baseFont,
-      pageBg: '#eef2ff',
-      pageStops: ['#eef2ff', '#f5f3ff', '#e0e7ff'],
-      sheetBg: '#ffffff',
-      sheetBorder: '#c7d2fe',
-      sheetBorderWidth: 1.5,
-      sheetRadius: 24,
-      headerBg: accent.royalHeaderStops[1],
-      headerStops: accent.royalHeaderStops,
-      headerInk: '#ffffff',
-      headerSub: '#e0e7ff',
-      headerBorder: 'rgba(255,255,255,0.18)',
-      heroBg: accent.royalHeaderStops[0],
-      heroInk: accent.royalAccent,
-      heroSub: '#cbd5e1',
-      heroBorder: accent.royalHeaderStops[2],
-      heroClearedBg: '#064e3b',
-      heroClearedInk: '#6ee7b7',
-      heroClearedBorder: '#10b981',
-      cardBg: '#f8fafc',
-      cardBorder: '#e2e8f0',
-      cardSolidBg: '#ffffff',
-      ink: '#0f172a',
-      inkSecondary: '#334155',
-      inkMuted: '#64748b',
-      divider: '#e2e8f0',
-      dividerDashed: false,
-      accent: accent.royalHeaderStops[2],
-      accentSoft: accent.soft,
-      accentBorder: accent.softBorder,
-      accentText: accent.royalHeaderStops[1],
-      gaveBg: '#fff1f2',
-      gaveBorder: '#fecdd3',
-      gaveText: '#be123c',
-      gaveSolid: '#be123c',
-      gaveSolidInk: '#ffffff',
-      paidBg: '#ecfdf5',
-      paidBorder: '#a7f3d0',
-      paidText: '#047857',
-      paidSolid: '#047857',
-      paidSolidInk: '#ffffff',
-      dueBg: accent.royalHeaderStops[1],
-      dueBorder: accent.royalHeaderStops[2],
-      dueText: accent.royalAccent,
-      rowGaveBg: '#fffafb',
-      rowGaveBorder: '#ffe4e6',
-      rowPaidBg: '#f2fcf7',
-      rowPaidBorder: '#d1fae5',
-      balPillBg: '#eef2ff',
-      balPillBorder: '#c7d2fe',
-      balPillText: '#1e1b4b',
-      badgeBg: accent.royalHeaderStops[1],
-      badgeText: accent.royalAccent,
-      qrBorder: accent.royalHeaderStops[1],
-      watermarkColor: '#475569',
-      blobs: []
+      fontFamily,
+      outerBg: 'linear-gradient(155deg, #f3ece0 0%, #eae0cf 100%)',
+      pageStops: ['#f3ece0', '#eae0cf'],
+      cardBg: '#fcf9f2',
+      cardBorder: '#d6c7ae',
+      cardBorderWidth: 1.4,
+      ink: '#292218',
+      muted: '#786852',
+      hairline: 'rgba(120,104,82,0.22)',
+      accent: '#9a6b2f',
+      accentSoft: 'rgba(154,107,47,0.10)',
+      dueColor: '#9f1239',
+      paidColor: '#166534',
+      topBar: 'linear-gradient(90deg, #b48341, #d6b274, #b48341)',
+      qrHaloBg: '#f5efe2',
+      watermarkColor: '#8c7b65'
     };
   }
 
-  // Default: Liquid Glass (Vibrant aurora backdrop + frosted crystal cards)
+  if (isMint) {
+    return {
+      id: 'mint',
+      isDark: false,
+      isMono: false,
+      isThermal: false,
+      isGlass: false,
+      isClassic: false,
+      isEditorial: false,
+      isMint: true,
+      isMinimal: false,
+      photoGrayscale: false,
+      fontFamily,
+      outerBg: 'linear-gradient(155deg, #d1fae5 0%, #ecfdf5 55%, #e0f2fe 100%)',
+      pageStops: ['#d1fae5', '#ecfdf5', '#e0f2fe'],
+      cardBg: '#fbfffd',
+      cardBorder: 'rgba(16,185,129,0.28)',
+      cardBorderWidth: 1.4,
+      ink: '#062c22',
+      muted: '#4d776a',
+      hairline: 'rgba(6,78,59,0.12)',
+      accent: '#059669',
+      accentSoft: 'rgba(16,185,129,0.10)',
+      dueColor: '#be123c',
+      paidColor: '#047857',
+      topBar: 'linear-gradient(90deg, #10b981, #0d9488)',
+      qrHaloBg: '#ecfdf5',
+      watermarkColor: '#5c8577'
+    };
+  }
+
+  if (isGlass) {
+    return {
+      id: 'glass',
+      isDark: false,
+      isMono: false,
+      isThermal: false,
+      isGlass: true,
+      isClassic: false,
+      isEditorial: false,
+      isMint: false,
+      isMinimal: false,
+      photoGrayscale: false,
+      fontFamily,
+      outerBg: `linear-gradient(155deg, ${accent.pageStops.join(', ')})`,
+      pageStops: accent.pageStops,
+      cardBg: 'rgba(255,255,255,0.88)',
+      cardBorder: 'rgba(255,255,255,0.96)',
+      cardBorderWidth: 1.6,
+      ink: '#0f172a',
+      muted: '#64748b',
+      hairline: 'rgba(15,23,42,0.09)',
+      accent: accent.primary,
+      accentSoft: accent.soft,
+      dueColor: '#e11d48',
+      paidColor: '#059669',
+      topBar: null,
+      qrHaloBg: accent.soft,
+      watermarkColor: '#64748b'
+    };
+  }
+
+  if (isClassic) {
+    return {
+      id: 'classic',
+      isDark: false,
+      isMono: false,
+      isThermal: false,
+      isGlass: false,
+      isClassic: true,
+      isEditorial: false,
+      isMint: false,
+      isMinimal: false,
+      photoGrayscale: false,
+      fontFamily,
+      outerBg: '#eef2f6',
+      pageStops: ['#eef2f6', '#e2e8f0'],
+      cardBg: '#ffffff',
+      cardBorder: 'rgba(15,23,42,0.10)',
+      cardBorderWidth: 1.2,
+      ink: '#0f172a',
+      muted: '#64748b',
+      hairline: 'rgba(15,23,42,0.10)',
+      accent: accent.primary,
+      accentSoft: accent.soft,
+      dueColor: '#e11d48',
+      paidColor: '#059669',
+      topBar: `linear-gradient(90deg, ${accent.primaryDark}, ${accent.primary})`,
+      qrHaloBg: accent.soft,
+      watermarkColor: '#64748b'
+    };
+  }
+
+  // Default: Pure Minimal White
   return {
-    id: 'glass',
+    id: 'minimal',
+    isDark: false,
     isMono: false,
     isThermal: false,
-    isGlass: true,
+    isGlass: false,
     isClassic: false,
-    isRoyal: false,
+    isEditorial: false,
+    isMint: false,
+    isMinimal: true,
     photoGrayscale: false,
-    fontFamily: baseFont,
-    pageBg: accent.pageStops[0],
-    pageStops: accent.pageStops,
-    sheetBg: 'rgba(255,255,255,0.52)',
-    sheetBorder: 'rgba(255,255,255,0.78)',
-    sheetBorderWidth: 1.5,
-    sheetRadius: 28,
-    headerBg: accent.primary,
-    headerStops: accent.headerStops,
-    headerInk: '#ffffff',
-    headerSub: 'rgba(255,255,255,0.9)',
-    headerBorder: 'rgba(255,255,255,0.42)',
-    heroBg: accent.primary,
-    heroStops: accent.headerStops,
-    heroInk: '#ffffff',
-    heroSub: 'rgba(255,255,255,0.88)',
-    heroBorder: 'rgba(255,255,255,0.4)',
-    heroClearedBg: '#059669',
-    heroClearedStops: ['#059669', '#0d9488'],
-    heroClearedInk: '#ffffff',
-    heroClearedBorder: 'rgba(255,255,255,0.4)',
-    cardBg: 'rgba(255,255,255,0.74)',
-    cardBorder: 'rgba(255,255,255,0.88)',
-    cardSolidBg: 'rgba(255,255,255,0.86)',
-    ink: '#09111f',
-    inkSecondary: '#26344a',
-    inkMuted: '#475569',
-    divider: 'rgba(15,23,42,0.12)',
-    dividerDashed: false,
+    fontFamily,
+    outerBg: '#f1f5f9',
+    pageStops: ['#f1f5f9', '#f1f5f9'],
+    cardBg: '#ffffff',
+    cardBorder: 'rgba(15,23,42,0.08)',
+    cardBorderWidth: 1.2,
+    ink: '#0f172a',
+    muted: '#64748b',
+    hairline: 'rgba(15,23,42,0.09)',
     accent: accent.primary,
     accentSoft: accent.soft,
-    accentBorder: accent.softBorder,
-    accentText: accent.textOnSoft,
-    gaveBg: 'rgba(255,228,230,0.92)',
-    gaveBorder: 'rgba(244,63,94,0.38)',
-    gaveText: '#9f1239',
-    gaveSolid: '#e11d48',
-    gaveSolidInk: '#ffffff',
-    paidBg: 'rgba(209,250,229,0.92)',
-    paidBorder: 'rgba(16,185,129,0.40)',
-    paidText: '#065f46',
-    paidSolid: '#059669',
-    paidSolidInk: '#ffffff',
-    dueBg: accent.primary,
-    dueBorder: 'rgba(255,255,255,0.45)',
-    dueText: '#ffffff',
-    rowGaveBg: 'rgba(255,241,242,0.88)',
-    rowGaveBorder: 'rgba(244,63,94,0.24)',
-    rowPaidBg: 'rgba(236,253,245,0.88)',
-    rowPaidBorder: 'rgba(16,185,129,0.26)',
-    balPillBg: 'rgba(255,255,255,0.92)',
-    balPillBorder: 'rgba(148,163,184,0.42)',
-    balPillText: '#0f172a',
-    badgeBg: accent.primary,
-    badgeText: '#ffffff',
-    qrBorder: 'rgba(148,163,184,0.45)',
-    watermarkColor: '#334155',
-    blobs: accent.blobs
+    dueColor: '#e11d48',
+    paidColor: '#059669',
+    topBar: null,
+    qrHaloBg: '#f8fafc',
+    watermarkColor: '#94a3b8'
   };
 };
 
@@ -550,6 +569,15 @@ const formatLocalDateShort = (value, rLang) => {
   });
 };
 
+const formatLocalTimeShort = (value, rLang) => {
+  const d = value ? new Date(value) : new Date();
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString(rLang === 'hi' ? 'hi-IN' : 'en-IN', {
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+};
+
 const formatEntryDate = (value, rLang) => {
   const d = value ? new Date(value) : null;
   if (!d || Number.isNaN(d.getTime())) return '';
@@ -565,99 +593,81 @@ const parseYmdLocal = (ymd) => {
   return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
 };
 
+export const resolveStampText = (stamp = 'none', isDue = false) => {
+  if (!stamp || stamp === 'none') return '';
+  if (stamp === 'auto') return isDue ? 'DUE' : 'PAID';
+  return stamp.toUpperCase();
+};
+
 export const buildReceiptLabels = (rLang, isSupplier = false) => {
   if (rLang === 'hi') {
     return {
-      billBadge: isSupplier ? 'सप्लायर हिसाब पर्ची' : 'खाता पर्ची',
+      billBadge: isSupplier ? 'सप्लायर पर्ची' : 'खाता पर्ची',
       latestBadge: 'ताज़ा एंट्री स्लिप',
       customerLabel: isSupplier ? 'सप्लायर' : 'कस्टमर',
       statusDue: isSupplier ? 'देना बाकी' : 'बाकी है',
       statusClear: 'हिसाब क्लियर',
       statusAdvance: 'एडवांस जमा',
-      heroDueTitle: isSupplier ? 'आपको कुल देना है' : 'आपका कुल बाकी (देना है)',
-      heroClearTitle: 'पूरा हिसाब क्लियर है!',
-      heroAdvanceTitle: 'आपका एडवांस जमा है',
+      heroDueTitle: isSupplier ? 'आपको कुल देना है' : 'बाकी देना है',
+      heroClearTitle: 'पूरा हिसाब क्लियर!',
+      heroAdvanceTitle: 'एडवांस जमा है',
       heroDueSub: 'कृपया सुविधा अनुसार पेमेंट करें',
       heroClearSub: 'कोई बाकी नहीं • धन्यवाद!',
       heroAdvanceSub: 'अगले सामान में एडजस्ट हो जाएगा',
       summaryGave: isSupplier ? 'माल लिया' : 'कुल उधार',
       summaryPaid: isSupplier ? 'पेमेंट दिया' : 'कुल जमा',
-      summaryDue: isSupplier ? 'देना बाकी' : 'अब बाकी',
+      summaryDue: isSupplier ? 'देना बाकी' : 'बाकी',
       summaryClear: 'क्लियर',
       summaryAdv: 'एडवांस',
-      mathLabel: 'आसान हिसाब',
-      legendGave: '+ उधार बढ़ा',
-      legendPaid: '− जमा घटा',
-      legendBal: 'नया बैलेंस',
-      entriesTitle: 'लेन-देन की डिटेल',
-      latestSectionTitle: 'इस एंट्री का आसान हिसाब',
+      entriesTitle: 'लेन-देन',
       prevBalLabel: 'पुराना बाकी',
-      todayCreditLabel: 'आज का उधार',
-      todayPaidLabel: 'आज जमा किया',
       newBalLabel: 'अब कुल बाकी',
-      earlierLabel: (count) => `इससे पहले का बैलेंस (${count} पुरानी एंट्री)`,
+      earlierLabel: (count) => `पुरानी ${count} एंट्री का बैलेंस`,
       openingLabel: 'शुरुआती बैलेंस',
       noEntries: 'अभी कोई एंट्री नहीं है।',
-      dueDateLabel: 'पेमेंट डेट',
       overdueLabel: (d) => (d === 0 ? 'आज देय' : `${d} दिन लेट`),
       limitLabel: 'लिमिट',
-      overLimitLabel: 'लिमिट पार',
-      noteLabel: 'ज़रूरी नोट',
       scanToPay: 'स्कैन करके Pay करें',
       upiApps: 'GPay • PhonePe • Paytm • BHIM',
       allClearedStamp: 'पूरा भुगतान प्राप्त',
-      allClearedSub: 'आपका भरोसा ही हमारी ताक़त है। धन्यवाद!',
-      signatureLabel: 'दुकानदार के हस्ताक्षर',
-      dateLabel: 'डेट',
-      receiptNoLabel: 'पर्ची नं.',
+      allClearedSub: 'धन्यवाद!',
+      signatureLabel: 'दुकानदार हस्ताक्षर',
       defaultFooter: 'थैंक यू, फिर आना!'
     };
   }
 
   return {
-    billBadge: isSupplier ? 'Supplier Statement' : 'Account Statement',
-    latestBadge: 'Latest Entry Slip',
+    billBadge: isSupplier ? 'Supplier Statement' : 'Statement',
+    latestBadge: 'Entry Slip',
     customerLabel: isSupplier ? 'Supplier' : 'Customer',
-    statusDue: isSupplier ? 'TO PAY' : 'PENDING DUE',
-    statusClear: 'ALL PAID',
+    statusDue: isSupplier ? 'TO PAY' : 'DUE',
+    statusClear: 'PAID',
     statusAdvance: 'ADVANCE',
-    heroDueTitle: isSupplier ? 'Total Payable Amount' : 'Total Amount to Pay',
-    heroClearTitle: 'Account Fully Settled!',
-    heroAdvanceTitle: 'Advance Credit Available',
-    heroDueSub: 'Please clear at your convenience',
-    heroClearSub: 'Zero balance due • Thank you!',
-    heroAdvanceSub: 'Will adjust against next bill',
-    summaryGave: isSupplier ? 'Total Billed' : 'Total Credit',
-    summaryPaid: 'Total Paid',
-    summaryDue: isSupplier ? 'To Pay' : 'Balance Due',
-    summaryClear: 'Settled',
+    heroDueTitle: isSupplier ? 'Total Payable' : 'Balance Due',
+    heroClearTitle: 'Paid in Full',
+    heroAdvanceTitle: 'Advance Credit',
+    heroDueSub: 'Pay conveniently via UPI',
+    heroClearSub: 'Zero balance • Thank you!',
+    heroAdvanceSub: 'Adjusts against next bill',
+    summaryGave: isSupplier ? 'Billed' : 'Credit',
+    summaryPaid: 'Paid',
+    summaryDue: isSupplier ? 'To Pay' : 'Balance',
+    summaryClear: 'Cleared',
     summaryAdv: 'Advance',
-    mathLabel: 'Simple Summary',
-    legendGave: '+ Added to due',
-    legendPaid: '− Paid off',
-    legendBal: 'Balance after',
-    entriesTitle: 'Transaction History',
-    latestSectionTitle: 'Simple 3-Step Slip',
+    entriesTitle: 'Activity',
     prevBalLabel: 'Previous Balance',
-    todayCreditLabel: 'New Credit',
-    todayPaidLabel: 'Payment Received',
-    newBalLabel: 'New Total Balance',
-    earlierLabel: (count) => `Balance before (${count} earlier entries)`,
+    newBalLabel: 'New Balance',
+    earlierLabel: (count) => `Earlier (${count} entries)`,
     openingLabel: 'Opening Balance',
-    noEntries: 'No transactions recorded yet.',
-    dueDateLabel: 'Due Date',
+    noEntries: 'No transactions yet.',
     overdueLabel: (d) => (d === 0 ? 'Due today' : `${d}d overdue`),
-    limitLabel: 'Credit Limit',
-    overLimitLabel: 'Over Limit',
-    noteLabel: 'Note',
-    scanToPay: 'Scan & Pay via UPI',
+    limitLabel: 'Limit',
+    scanToPay: 'Scan & Pay',
     upiApps: 'GPay • PhonePe • Paytm • BHIM',
-    allClearedStamp: 'PAID IN FULL',
-    allClearedSub: 'Thank you for your timely payment!',
+    allClearedStamp: 'Paid in Full',
+    allClearedSub: 'Thank you!',
     signatureLabel: 'Authorized Signature',
-    dateLabel: 'Date',
-    receiptNoLabel: 'Receipt',
-    defaultFooter: 'Thank you for shopping with us!'
+    defaultFooter: 'Thank you, visit again!'
   };
 };
 
@@ -719,17 +729,15 @@ export const buildReceiptModel = ({
     ? newestFirst.slice(0, limit)
     : newestFirst;
 
-  // Reconciliation balance right before the oldest displayed entry
   let earlierSummary = null;
   if (!isLatestMode) {
     const hiddenCount = Math.max(0, withBal.length - visibleTxs.length);
     if (hiddenCount > 0) {
       const oldestShown = visibleTxs[visibleTxs.length - 1];
       const delta = oldestShown.type === 'diya' ? oldestShown.amount : -oldestShown.amount;
-      const beforeBalance = oldestShown.runningBalance - delta;
       earlierSummary = {
         label: labels.earlierLabel(hiddenCount),
-        balance: beforeBalance,
+        balance: oldestShown.runningBalance - delta,
         hiddenCount
       };
     } else if (opening !== 0) {
@@ -741,7 +749,6 @@ export const buildReceiptModel = ({
     }
   }
 
-  // Ultra-simple 3-step latest slip
   let latestSlip = null;
   if (isLatestMode) {
     const latestTx = withBal[withBal.length - 1];
@@ -753,7 +760,6 @@ export const buildReceiptModel = ({
     };
   }
 
-  // Due date & credit bar info
   const creditLimit = Number(customer.creditLimit) || 0;
   const usedPct = creditLimit > 0 ? Math.min(100, Math.round((Math.max(0, due) / creditLimit) * 100)) : 0;
   const isOverLimit = due > 0 && creditLimit > 0 && due > creditLimit;
@@ -775,23 +781,15 @@ export const buildReceiptModel = ({
   }
 
   const now = new Date();
-  const stamp = `${String(now.getFullYear()).slice(-2)}${String(now.getMonth() + 1).padStart(2, '0')}${String(
-    now.getDate()
-  ).padStart(2, '0')}`;
+  const stamp = `${String(now.getFullYear()).slice(-2)}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
   const lastRef = withBal.length > 0 ? withBal[withBal.length - 1].id : customer.id;
   const receiptNo = `AK-${stamp}-${shortHash(`${customer.id}_${lastRef}_${Math.round(due)}`)}`;
 
   const hasUpi = Boolean(shop?.upiId && shop.upiId.trim());
-  const footerText =
-    (customFooter || '').trim() ||
-    (shop?.billFooter || '').trim() ||
-    labels.defaultFooter;
-
-  const statusText = isAdvance ? labels.statusAdvance : isCleared ? labels.statusClear : labels.statusDue;
-  const heroTitle = isAdvance ? labels.heroAdvanceTitle : isCleared ? labels.heroClearTitle : labels.heroDueTitle;
-  const heroSub = isAdvance ? labels.heroAdvanceSub : isCleared ? labels.heroClearSub : labels.heroDueSub;
-  const formattedDueAbs = formatCurrency(Math.abs(due));
-  const formattedDueSigned = isAdvance ? `+${formattedDueAbs}` : isCleared ? formatCurrency(0) : formattedDueAbs;
+  const footerText = (customFooter || '').trim() || (shop?.billFooter || '').trim() || labels.defaultFooter;
+  const fmt = (v) => formatReceiptMoney(v, p.currencyStyle);
+  const formattedDueAbs = fmt(Math.abs(due));
+  const formattedDueSigned = isAdvance ? `+${formattedDueAbs}` : isCleared ? fmt(0) : formattedDueAbs;
 
   return {
     rLang,
@@ -801,6 +799,7 @@ export const buildReceiptModel = ({
     labels,
     receiptNo,
     dateFull: formatLocalDateShort(now, rLang),
+    timeShort: formatLocalTimeShort(now, rLang),
     shop: {
       shopName: (shop?.shopName || '').trim() || (rLang === 'hi' ? 'मेरी दुकान' : 'My Store'),
       ownerName: (shop?.ownerName || '').trim(),
@@ -825,9 +824,9 @@ export const buildReceiptModel = ({
       totalCount: withBal.length,
       isCleared,
       isAdvance,
-      statusText,
-      heroTitle,
-      heroSub,
+      statusText: isAdvance ? labels.statusAdvance : isCleared ? labels.statusClear : labels.statusDue,
+      heroTitle: isAdvance ? labels.heroAdvanceTitle : isCleared ? labels.heroClearTitle : labels.heroDueTitle,
+      heroSub: isAdvance ? labels.heroAdvanceSub : isCleared ? labels.heroClearSub : labels.heroDueSub,
       formattedDueAbs,
       formattedDueSigned
     },
@@ -846,6 +845,8 @@ export const buildReceiptModel = ({
     hasUpi,
     customNote: (customNote || '').trim(),
     footerText,
+    stampText: resolveStampText(p.stamp, due > 0),
+    qrCaptionText: (p.qrCaption || '').trim() || labels.scanToPay,
     watermark: PERMANENT_WATERMARK,
     watermarkEmoji: PERMANENT_WATERMARK_EMOJI
   };

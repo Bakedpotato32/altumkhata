@@ -310,15 +310,197 @@ export const buildMockTestData = (lang = 'hi') => {
     }
   ];
 
+  const catalog = [
+    {
+      id: `mock-cat-${stamp}-1`,
+      name: isHi ? 'गेहूँ (Wheat)' : 'Wheat',
+      emoji: '🌾',
+      color: 'amber',
+      category: isHi ? 'अनाज' : 'Grains',
+      unit: 'kg',
+      priceUnit: 'kg',
+      bagWeightKg: 50,
+      sellPrice: 32,
+      bulkPrice: 28,
+      bulkMinQty: 100,
+      costPrice: 25,
+      stockQty: 4500,
+      lowStockAlert: 500,
+      trackStock: true,
+      favorite: true
+    },
+    {
+      id: `mock-cat-${stamp}-2`,
+      name: isHi ? 'बासमती चावल' : 'Basmati Rice',
+      emoji: '🍚',
+      color: 'cyan',
+      category: isHi ? 'अनाज' : 'Grains',
+      unit: 'kg',
+      priceUnit: 'kg',
+      bagWeightKg: 50,
+      sellPrice: 68,
+      bulkPrice: 60,
+      bulkMinQty: 100,
+      costPrice: 54,
+      stockQty: 2600,
+      lowStockAlert: 400,
+      trackStock: true,
+      favorite: true
+    },
+    {
+      id: `mock-cat-${stamp}-3`,
+      name: isHi ? 'चीनी (Sugar)' : 'Sugar',
+      emoji: '🍬',
+      color: 'rose',
+      category: isHi ? 'चीनी / मसाला' : 'Sugar & Spices',
+      unit: 'kg',
+      priceUnit: 'kg',
+      bagWeightKg: 50,
+      sellPrice: 44,
+      bulkPrice: 40,
+      bulkMinQty: 100,
+      costPrice: 37,
+      stockQty: 1400,
+      lowStockAlert: 250,
+      trackStock: true,
+      favorite: true
+    },
+    {
+      id: `mock-cat-${stamp}-4`,
+      name: isHi ? 'चक्की आटा' : 'Chakki Atta',
+      emoji: '📦',
+      color: 'brand',
+      category: isHi ? 'आटा / दाल' : 'Flour & Dal',
+      unit: 'kg',
+      priceUnit: 'kg',
+      bagWeightKg: 25,
+      sellPrice: 38,
+      bulkPrice: 34,
+      bulkMinQty: 100,
+      costPrice: 30,
+      stockQty: 180,
+      lowStockAlert: 250,
+      trackStock: true,
+      favorite: false
+    }
+  ];
+
+  const sales = [
+    {
+      id: `mock-sale-${stamp}-1`,
+      invoiceNo: 'INV-1001',
+      date: daysAgoIso(0, 11),
+      customerId: c(1),
+      customerName: isHi ? 'रमेश पटेल' : 'Ramesh Patel',
+      customerPhone: '9876543210',
+      isBulk: true,
+      items: [
+        {
+          id: `si-${stamp}-1`,
+          catalogId: `mock-cat-${stamp}-1`,
+          name: isHi ? 'गेहूँ (Wheat)' : 'Wheat',
+          rawQty: 500,
+          qty: 500,
+          netQty: 500,
+          unit: 'kg',
+          priceUnit: 'kg',
+          bagWeightKg: 50,
+          tareWeightKg: 0,
+          weightKg: 500,
+          rate: 28,
+          costPrice: 25,
+          isBulk: true,
+          discountType: 'none',
+          discountValue: 0,
+          discountAmt: 0,
+          total: 14000,
+          profit: 1500
+        }
+      ],
+      totalWeightKg: 500,
+      subtotal: 14000,
+      discountType: 'none',
+      discountValue: 0,
+      discountAmt: 0,
+      taxPct: 0,
+      taxAmount: 0,
+      extraCharges: 200,
+      roundOff: 0,
+      grandTotal: 14200,
+      paidAmount: 6000,
+      dueAmount: 8200,
+      estimatedProfit: 1500,
+      paymentStatus: 'partial',
+      paymentMode: 'upi',
+      note: isHi ? '10 बोरी (50kg) गेहूँ लोड' : '10 bags (50kg) wheat loaded',
+      linkedTxIds: [],
+      linkedCashbookId: null
+    },
+    {
+      id: `mock-sale-${stamp}-2`,
+      invoiceNo: 'INV-1002',
+      date: daysAgoIso(0, 13),
+      customerId: null,
+      customerName: isHi ? 'कैश ग्राहक' : 'Walk-in Customer',
+      customerPhone: '',
+      isBulk: true,
+      items: [
+        {
+          id: `si-${stamp}-2`,
+          catalogId: `mock-cat-${stamp}-2`,
+          name: isHi ? 'बासमती चावल' : 'Basmati Rice',
+          rawQty: 1000,
+          qty: 1000,
+          netQty: 1000,
+          unit: 'kg',
+          priceUnit: 'kg',
+          bagWeightKg: 50,
+          tareWeightKg: 0,
+          weightKg: 1000,
+          rate: 60,
+          costPrice: 54,
+          isBulk: true,
+          discountType: 'none',
+          discountValue: 0,
+          discountAmt: 0,
+          total: 60000,
+          profit: 6000
+        }
+      ],
+      totalWeightKg: 1000,
+      subtotal: 60000,
+      discountType: 'flat',
+      discountValue: 500,
+      discountAmt: 500,
+      taxPct: 0,
+      taxAmount: 0,
+      extraCharges: 400,
+      roundOff: 0,
+      grandTotal: 59900,
+      paidAmount: 59900,
+      dueAmount: 0,
+      estimatedProfit: 5500,
+      paymentStatus: 'paid',
+      paymentMode: 'bank',
+      note: isHi ? '1 टन होलसेल ऑर्डर' : '1 Ton wholesale order',
+      linkedTxIds: [],
+      linkedCashbookId: null
+    }
+  ];
+
   return {
     shop: null, // keep user's own shop profile intact!
     customers,
     transactions,
     cashbook,
+    catalog,
+    sales,
     counts: {
       customers: customers.length,
       transactions: transactions.length,
-      cashbook: cashbook.length
+      cashbook: cashbook.length,
+      catalog: catalog.length,
+      sales: sales.length
     }
   };
 };

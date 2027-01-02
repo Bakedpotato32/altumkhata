@@ -18,7 +18,10 @@ import {
   Settings,
   Tag,
   Upload,
-  AlertTriangle
+  AlertTriangle,
+  ShoppingBag,
+  Package,
+  Banknote
 } from 'lucide-react';
 import { GlassDialog } from './GlassDialog';
 import { useLanguage } from '../context/LanguageContext';
@@ -228,6 +231,69 @@ const getActionMeta = (item, isHi) => {
         badge: null,
         badgeClass: ''
       };
+    case 'sale_add':
+      return {
+        icon: ShoppingBag,
+        orbClass: 'bg-cyan-500/14 border-cyan-500/24 text-cyan-700 dark:text-cyan-300',
+        title: isHi ? `सेल बिल: ${name}` : `Sale bill: ${name}`,
+        sub: item.detail || (isHi ? 'बिल बनाया' : 'Invoice created'),
+        badge: amtStr,
+        badgeClass: 'text-cyan-700 dark:text-cyan-300'
+      };
+    case 'sale_payment':
+      return {
+        icon: Banknote,
+        orbClass: 'bg-emerald-500/14 border-emerald-500/24 text-emerald-600 dark:text-emerald-400',
+        title: isHi ? `बिल पेमेंट मिला: ${name}` : `Bill payment: ${name}`,
+        sub: item.detail || '',
+        badge: `+${amtStr}`,
+        badgeClass: 'text-emerald-600 dark:text-emerald-400'
+      };
+    case 'sale_delete':
+      return {
+        icon: Trash2,
+        orbClass: 'bg-rose-500/14 border-rose-500/24 text-rose-600 dark:text-rose-400',
+        title: isHi ? `सेल बिल डिलीट: ${name}` : `Deleted bill: ${name}`,
+        sub: item.detail || '',
+        badge: amtStr,
+        badgeClass: 'text-rose-600 dark:text-rose-400 line-through opacity-85'
+      };
+    case 'item_add':
+      return {
+        icon: Package,
+        orbClass: 'bg-amber-500/14 border-amber-500/24 text-amber-700 dark:text-amber-300',
+        title: isHi ? `नया आइटम: ${name}` : `Added item: ${name}`,
+        sub: item.detail || '',
+        badge: amtStr || null,
+        badgeClass: 'text-amber-700 dark:text-amber-300'
+      };
+    case 'item_edit':
+      return {
+        icon: Edit3,
+        orbClass: 'bg-amber-500/14 border-amber-500/24 text-amber-700 dark:text-amber-300',
+        title: isHi ? `आइटम एडिट: ${name}` : `Edited item: ${name}`,
+        sub: oldStr && amtStr && oldStr !== amtStr ? `${oldStr} → ${amtStr}` : item.detail || '',
+        badge: amtStr || null,
+        badgeClass: 'text-amber-700 dark:text-amber-300'
+      };
+    case 'item_restock':
+      return {
+        icon: Package,
+        orbClass: 'bg-emerald-500/14 border-emerald-500/24 text-emerald-600 dark:text-emerald-300',
+        title: isHi ? `स्टॉक अपडेट: ${name}` : `Stock updated: ${name}`,
+        sub: item.detail || '',
+        badge: null,
+        badgeClass: ''
+      };
+    case 'item_delete':
+      return {
+        icon: Trash2,
+        orbClass: 'bg-rose-500/14 border-rose-500/24 text-rose-600 dark:text-rose-400',
+        title: isHi ? `आइटम डिलीट: ${name}` : `Deleted item: ${name}`,
+        sub: item.detail || '',
+        badge: amtStr || null,
+        badgeClass: 'text-rose-600 dark:text-rose-400 line-through opacity-85'
+      };
     default:
       return {
         icon: Settings,
@@ -260,7 +326,7 @@ export const HistoryView = ({
     const q = search.toLowerCase().trim();
     return history.filter((item) => {
       if (filter === 'deleted') {
-        if (!['tx_delete', 'customer_delete', 'cashbook_delete', 'purge_all'].includes(item.action)) {
+        if (!['tx_delete', 'customer_delete', 'cashbook_delete', 'sale_delete', 'item_delete', 'purge_all'].includes(item.action)) {
           return false;
         }
       } else if (filter !== 'all' && item.category !== filter) {
@@ -353,6 +419,8 @@ export const HistoryView = ({
 
   const filterChips = [
     { id: 'all', label: t.historyAll },
+    { id: 'sale', label: t.historySales },
+    { id: 'catalog', label: t.historyItems },
     { id: 'tx', label: t.historyEntries },
     { id: 'customer', label: t.historyCustomers },
     { id: 'cashbook', label: t.historyCashbook },

@@ -37,6 +37,10 @@ export const GlassActionMenu = ({
             const Icon = action.icon;
             const isDanger = action.variant === 'danger';
             const isSuccess = action.variant === 'success';
+            const isCyan = action.variant === 'cyan';
+            const isAmber = action.variant === 'amber';
+            const isSunset = action.variant === 'sunset';
+            const isViolet = action.variant === 'violet';
             return (
               <button
                 key={action.id || idx}
@@ -48,22 +52,38 @@ export const GlassActionMenu = ({
                   onClose();
                   action.onClick?.();
                 }}
-                className={`w-full px-3.5 py-3 rounded-2xl flex items-center gap-3 text-left press-card border disabled:opacity-45 ${
+                className={`w-full px-3.5 py-3 rounded-[18px] flex items-center gap-3 text-left press-card border disabled:opacity-45 ${
                   isDanger
-                    ? 'bg-rose-500/10 border-rose-500/20 text-rose-600'
+                    ? 'bg-rose-500/12 border-rose-500/24 text-rose-600 dark:text-rose-300'
                     : isSuccess
-                    ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-600'
+                    ? 'bg-emerald-500/12 border-emerald-500/24 text-emerald-700 dark:text-emerald-300'
+                    : isCyan
+                    ? 'bg-cyan-500/12 border-cyan-500/26 text-cyan-700 dark:text-cyan-300'
+                    : isAmber
+                    ? 'bg-amber-500/12 border-amber-500/26 text-amber-700 dark:text-amber-300'
+                    : isSunset
+                    ? 'bg-orange-500/12 border-rose-500/26 text-orange-700 dark:text-orange-200'
+                    : isViolet
+                    ? 'bg-violet-500/12 border-violet-500/24 text-violet-700 dark:text-violet-300'
                     : 'lg-input text-ink'
                 }`}
               >
                 {Icon && (
                   <div
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                    className={`w-9 h-9 rounded-[12px] flex items-center justify-center shrink-0 text-white ${
                       isDanger
-                        ? 'bg-rose-500/15 text-rose-600'
+                        ? 'lg-pill-rose'
                         : isSuccess
-                        ? 'bg-emerald-500/15 text-emerald-600'
-                        : 'bg-blue-500/12 text-blue-600'
+                        ? 'lg-pill-emerald'
+                        : isCyan
+                        ? 'lg-pill-cyan'
+                        : isAmber
+                        ? 'lg-pill-amber'
+                        : isSunset
+                        ? 'lg-pill-sunset'
+                        : isViolet
+                        ? 'lg-pill-violet'
+                        : 'lg-pill-brand'
                     }`}
                   >
                     <Icon className="w-4.5 h-4.5" />

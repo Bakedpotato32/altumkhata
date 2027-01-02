@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useMemo, useCall
 import { triggerHaptic } from '../utils/haptics';
 import { exportJsonBackup } from '../utils/export';
 import { DEFAULT_RECEIPT_PREFS } from '../utils/receiptModel';
+import { buildStarterCatalog, convertQty, cleanNum } from '../utils/units';
 
 export const SHOP_TYPE_PRESETS = {
   kirana: {
@@ -168,6 +169,16 @@ export const KhataProvider = ({ children }) => {
     return Array.isArray(saved) ? saved : [];
   });
 
+  const [catalog, setCatalog] = useState(() => {
+    const saved = safeLoad('altum_catalog', []);
+    return Array.isArray(saved) ? saved : [];
+  });
+
+  const [sales, setSales] = useState(() => {
+    const saved = safeLoad('altum_sales', []);
+    return Array.isArray(saved) ? saved : [];
+  });
+
   const [history, setHistory] = useState(() => {
     const saved = safeLoad('altum_history_v1', []);
     return Array.isArray(saved) ? saved.slice(0, MAX_HISTORY_ITEMS) : [];
@@ -180,12 +191,16 @@ export const KhataProvider = ({ children }) => {
   const customersRef = useRef(customersRaw);
   const transactionsRef = useRef(transactions);
   const cashbookRef = useRef(cashbook);
+  const catalogRef = useRef(catalog);
+  const salesRef = useRef(sales);
   const historyRef = useRef(history);
 
   shopRef.current = shop;
   customersRef.current = customersRaw;
   transactionsRef.current = transactions;
   cashbookRef.current = cashbook;
+  catalogRef.current = catalog;
+  salesRef.current = sales;
   historyRef.current = history;
 
   useEffect(() => {
@@ -203,6 +218,14 @@ export const KhataProvider = ({ children }) => {
   useEffect(() => {
     if (!safeSave('altum_cashbook', cashbook)) setStorageWarning(true);
   }, [cashbook]);
+
+  useEffect(() => {
+    if (!safeSave('altum_catalog', catalog)) setStorageWarning(true);
+  }, [catalog]);
+
+  useEffect(() => {
+    if (!safeSave('altum_sales', sales)) setStorageWarning(true);
+  }, [sales]);
 
   useEffect(() => {
     safeSave('altum_history_v1', history);
@@ -334,6 +357,31 @@ export const KhataProvider = ({ children }) => {
       })
       .reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
   }, [transactions, customerIdSet, todayStr]);
+
+  const todaySalesStats = useMemo(() => {
+    return sales.reduce(
+      (acc, s) => {
+        const d = safeParseDate(s.date);
+        if (!d || d.toDateString() !== todayStr) return acc;
+        acc.revenue += Number(s.grandTotal) || 0;
+        acc.profit += Number(s.estimatedProfit) || 0;
+        acc.weightKg += Number(s.totalWeightKg) || 0;
+        acc.count += 1;
+        if (s.isBulk) acc.bulkCount += 1;
+        return acc;
+      },
+      { revenue: 0, profit: 0, weightKg: 0, count: 0, bulkCount: 0 }
+    );
+  }, [sales, todayStr]);
+
+  const lowStockItems = useMemo(() => {
+    return catalog.filter(
+      (it) =>
+        it.trackStock &&
+        Number(it.lowStockAlert) > 0 &&
+        (Number(it.stockQty) || 0) <= Number(it.lowStockAlert)
+    );
+  }, [catalog]);
 
   // CRUD: Customers & Suppliers
   const addCustomer = useCallback((payload) => {
@@ -662,6 +710,384 @@ export const KhataProvider = ({ children }) => {
     triggerHaptic('success');
   }, [markHistoryUndoneByMatch]);
 
+  // CRUD: Catalog / Inventory Items
+  const addCatalogItem = useCallback((payload) => {
+    const item = {
+      id: makeId('item'),
+      name: String(payload.name || '').trim(),
+      emoji: payload.emoji || '📦',
+      color: payload.color || 'brand',
+      category: String(payload.category || '').trim() || 'General',
+      unit: payload.unit || 'kg',
+      priceUnit: payload.priceUnit || payload.unit || 'kg',
+      bagWeightKg: Number(payload.bagWeightKg) || 0,
+      sellPrice: Math.max(0, Number(payload.sellPrice) || 0),
+      bulkPrice: Math.max(0, Number(payload.bulkPrice) || 0),
+      bulkMinQty: Math.max(0, Number(payload.bulkMinQty) || 0),
+      costPrice: Math.max(0, Number(payload.costPrice) || 0),
+      stockQty: payload.stockQty === '' || payload.stockQty == null ? 0 : Math.max(0, Number(payload.stockQty) || 0),
+      lowStockAlert: Math.max(0, Number(payload.lowStockAlert) || 0),
+      trackStock: Boolean(payload.trackStock),
+      favorite: Boolean(payload.favorite),
+      note: String(payload.note || '').trim(),
+      createdAt: new Date().toISOString()
+    };
+    setCatalog((prev) => [item, ...prev]);
+    recordHistory({
+      category: 'catalog',
+      action: 'item_add',
+      subjectName: item.name,
+      amount: item.sellPrice,
+      detail: `${item.unit}${item.bulkPrice > 0 ? ` • Bulk ₹${item.bulkPrice}` : ''}`,
+      snapshot: { itemId: item.id }
+    });
+    triggerHaptic('success');
+    return item;
+  }, [recordHistory]);
+
+  const updateCatalogItem = useCallback((id, patch) => {
+    const prevItem = catalogRef.current.find((it) => it.id === id);
+    if (!prevItem) return;
+    setCatalog((prev) => prev.map((it) => (it.id === id ? { ...it, ...patch, id } : it)));
+    recordHistory({
+      category: 'catalog',
+      action: 'item_edit',
+      subjectName: patch.name || prevItem.name,
+      oldAmount: prevItem.sellPrice,
+      amount: patch.sellPrice != null ? Number(patch.sellPrice) : prevItem.sellPrice,
+      detail: patch.unit || prevItem.unit,
+      snapshot: { itemId: id, before: prevItem }
+    });
+    triggerHaptic('success');
+  }, [recordHistory]);
+
+  const adjustItemStock = useCallback((id, delta, note = '') => {
+    const prevItem = catalogRef.current.find((it) => it.id === id);
+    if (!prevItem) return;
+    const prevQty = Number(prevItem.stockQty) || 0;
+    const nextQty = Math.max(0, cleanNum(prevQty + Number(delta || 0), 3));
+    setCatalog((prev) =>
+      prev.map((it) => (it.id === id ? { ...it, stockQty: nextQty, trackStock: true } : it))
+    );
+    recordHistory({
+      category: 'catalog',
+      action: 'item_restock',
+      subjectName: prevItem.name,
+      detail: `${prevQty} → ${nextQty} ${prevItem.unit}${note ? ` • ${note}` : ''}`,
+      snapshot: { itemId: id, prevQty }
+    });
+    triggerHaptic('medium');
+  }, [recordHistory]);
+
+  const deleteCatalogItem = useCallback((id) => {
+    const item = catalogRef.current.find((it) => it.id === id) || null;
+    if (!item) return null;
+    setCatalog((prev) => prev.filter((it) => it.id !== id));
+    recordHistory({
+      category: 'catalog',
+      action: 'item_delete',
+      subjectName: item.name,
+      amount: item.sellPrice,
+      detail: `${item.stockQty || 0} ${item.unit}`,
+      snapshot: { item }
+    });
+    triggerHaptic('heavy');
+    return item;
+  }, [recordHistory]);
+
+  const restoreDeletedCatalogItem = useCallback((item) => {
+    if (!item?.id) return;
+    setCatalog((prev) => (prev.some((it) => it.id === item.id) ? prev : [item, ...prev]));
+    markHistoryUndoneByMatch((h) => h.action === 'item_delete' && h.snapshot?.item?.id === item.id);
+    triggerHaptic('success');
+  }, [markHistoryUndoneByMatch]);
+
+  const loadStarterCatalog = useCallback((lang = 'hi') => {
+    const starter = buildStarterCatalog(lang);
+    setCatalog((prev) => {
+      const existingNames = new Set(prev.map((p) => p.name.toLowerCase()));
+      const fresh = starter.filter((it) => !existingNames.has(it.name.toLowerCase()));
+      return [...fresh, ...prev];
+    });
+    triggerHaptic('success');
+    return starter.length;
+  }, []);
+
+  // CRUD: Sales / Invoices (atomically deducts stock, logs Khata/Cashbook & History!)
+  const createSale = useCallback((payload, lang = 'hi') => {
+    const nextNum = 1001 + salesRef.current.length;
+    const invoiceNo = payload.invoiceNo || `INV-${nextNum}`;
+    const saleId = makeId('sale');
+    const saleDate = payload.date || new Date().toISOString();
+    const grandTotal = cleanNum(Math.max(0, Number(payload.grandTotal) || 0), 2);
+    const paidAmount = cleanNum(Math.min(grandTotal, Math.max(0, Number(payload.paidAmount) || 0)), 2);
+    const dueAmount = cleanNum(Math.max(0, grandTotal - paidAmount), 2);
+    const paymentStatus = dueAmount <= 0 ? 'paid' : paidAmount > 0 ? 'partial' : 'credit';
+
+    // Track stock deductions for 1-click Undo
+    const stockAdjustments = [];
+    const items = Array.isArray(payload.items) ? payload.items : [];
+    items.forEach((line) => {
+      if (!line.catalogId) return;
+      const catItem = catalogRef.current.find((c) => c.id === line.catalogId);
+      if (!catItem || !catItem.trackStock) return;
+      const qtyToDeduct = convertQty(
+        Number(line.netQty != null ? line.netQty : line.qty) || 0,
+        line.unit || catItem.unit,
+        catItem.unit,
+        line.bagWeightKg || catItem.bagWeightKg || 0
+      );
+      if (qtyToDeduct > 0) {
+        stockAdjustments.push({ itemId: catItem.id, delta: cleanNum(qtyToDeduct, 3) });
+      }
+    });
+
+    if (stockAdjustments.length > 0) {
+      setCatalog((prev) =>
+        prev.map((it) => {
+          const adj = stockAdjustments.filter((a) => a.itemId === it.id);
+          if (adj.length === 0) return it;
+          const totalDeduct = adj.reduce((s, a) => s + a.delta, 0);
+          return { ...it, stockQty: Math.max(0, cleanNum((Number(it.stockQty) || 0) - totalDeduct, 3)) };
+        })
+      );
+    }
+
+    // Link Khata or Cashbook entries cleanly
+    const linkedTxIds = [];
+    let linkedCashbookId = null;
+    const shortItemsNote = items
+      .slice(0, 3)
+      .map((it) => `${it.name} (${it.netQty ?? it.qty}${it.unit || ''})`)
+      .join(', ') + (items.length > 3 ? ` +${items.length - 3}` : '');
+
+    if (payload.customerId) {
+      const creditTx = addTransaction(
+        {
+          customerId: payload.customerId,
+          type: 'diya',
+          amount: grandTotal,
+          tag: payload.isBulk ? (lang === 'en' ? 'Bulk Sale' : 'थोक बिक्री') : `${invoiceNo}`,
+          note: payload.note ? `${invoiceNo} • ${payload.note}` : `${invoiceNo} • ${shortItemsNote}`,
+          date: saleDate,
+          paymentMode: 'credit',
+          items
+        },
+        { skipHistory: true }
+      );
+      if (creditTx?.id) linkedTxIds.push(creditTx.id);
+
+      if (paidAmount > 0) {
+        const payTx = addTransaction(
+          {
+            customerId: payload.customerId,
+            type: 'liya',
+            amount: paidAmount,
+            tag: lang === 'en' ? 'Bill Payment' : 'बिल पेमेंट',
+            note: `${invoiceNo}${dueAmount > 0 ? (lang === 'en' ? ' (Partial)' : ' (आंशिक)') : ''}`,
+            date: saleDate,
+            paymentMode: payload.paymentMode || 'cash'
+          },
+          { skipHistory: true }
+        );
+        if (payTx?.id) linkedTxIds.push(payTx.id);
+      }
+    } else if (paidAmount > 0) {
+      const cbEntry = {
+        id: makeId('cb'),
+        type: 'sale',
+        amount: paidAmount,
+        category: payload.isBulk ? (lang === 'en' ? 'Bulk Sale' : 'थोक सेल') : (lang === 'en' ? 'Item Sale' : 'आइटम सेल'),
+        note: `${invoiceNo}${payload.customerName ? ` • ${payload.customerName}` : ''} • ${shortItemsNote}`,
+        paymentMode: payload.paymentMode === 'bank' ? 'upi' : (payload.paymentMode || 'cash'),
+        date: saleDate
+      };
+      linkedCashbookId = cbEntry.id;
+      setCashbook((prev) => [cbEntry, ...prev]);
+    }
+
+    const sale = {
+      id: saleId,
+      invoiceNo,
+      date: saleDate,
+      customerId: payload.customerId || null,
+      customerName: (payload.customerName || '').trim() || (lang === 'en' ? 'Walk-in Customer' : 'कैश ग्राहक'),
+      customerPhone: (payload.customerPhone || '').trim(),
+      previousBalance: payload.customerId ? cleanNum(Number(accountMap[payload.customerId]?.balance) || 0, 2) : 0,
+      newBalance: payload.customerId ? cleanNum((Number(accountMap[payload.customerId]?.balance) || 0) + dueAmount, 2) : 0,
+      isBulk: Boolean(payload.isBulk),
+      items,
+      totalWeightKg: cleanNum(Number(payload.totalWeightKg) || 0, 2),
+      subtotal: cleanNum(Number(payload.subtotal) || 0, 2),
+      discountType: payload.discountType || 'none',
+      discountValue: Number(payload.discountValue) || 0,
+      discountAmt: cleanNum(Number(payload.discountAmt) || 0, 2),
+      taxPct: Number(payload.taxPct) || 0,
+      taxAmount: cleanNum(Number(payload.taxAmount) || 0, 2),
+      extraCharges: cleanNum(Number(payload.extraCharges) || 0, 2),
+      roundOff: cleanNum(Number(payload.roundOff) || 0, 2),
+      grandTotal,
+      paidAmount,
+      dueAmount,
+      estimatedProfit: cleanNum(Number(payload.estimatedProfit) || 0, 2),
+      paymentStatus,
+      paymentMode: payload.paymentMode || 'cash',
+      note: (payload.note || '').trim(),
+      linkedTxIds,
+      linkedCashbookId,
+      stockAdjustments
+    };
+
+    setSales((prev) => [sale, ...prev]);
+    recordHistory({
+      category: 'sale',
+      action: 'sale_add',
+      subjectName: sale.customerName,
+      amount: sale.grandTotal,
+      detail: `${sale.invoiceNo}${sale.totalWeightKg > 0 ? ` • ${sale.totalWeightKg}kg` : ''}${sale.isBulk ? ' • BULK' : ''}`,
+      snapshot: { sale, linkedTxIds, linkedCashbookId, stockAdjustments }
+    });
+    triggerHaptic('success');
+    return sale;
+  }, [accountMap, addTransaction, recordHistory]);
+
+  const recordSalePayment = useCallback((saleId, amount, paymentMode = 'cash', lang = 'hi') => {
+    const existing = salesRef.current.find((s) => s.id === saleId);
+    if (!existing || existing.dueAmount <= 0) return null;
+    const payAmt = cleanNum(Math.min(existing.dueAmount, Math.max(0, Number(amount) || 0)), 2);
+    if (payAmt <= 0) return null;
+
+    let linkedTxId = null;
+    let linkedCbId = null;
+    if (existing.customerId) {
+      const tx = addTransaction(
+        {
+          customerId: existing.customerId,
+          type: 'liya',
+          amount: payAmt,
+          tag: lang === 'en' ? 'Bill Payment' : 'बिल पेमेंट',
+          note: `${existing.invoiceNo} (${paymentMode.toUpperCase()})`,
+          paymentMode
+        },
+        { skipHistory: true }
+      );
+      linkedTxId = tx?.id || null;
+    } else {
+      const cbEntry = {
+        id: makeId('cb'),
+        type: 'sale',
+        amount: payAmt,
+        category: lang === 'en' ? 'Bill Due Paid' : 'बिल बाकी मिला',
+        note: `${existing.invoiceNo} • ${existing.customerName}`,
+        paymentMode: paymentMode === 'bank' ? 'upi' : paymentMode,
+        date: new Date().toISOString()
+      };
+      linkedCbId = cbEntry.id;
+      setCashbook((prev) => [cbEntry, ...prev]);
+    }
+
+    const nextPaid = cleanNum((Number(existing.paidAmount) || 0) + payAmt, 2);
+    const nextDue = cleanNum(Math.max(0, existing.grandTotal - nextPaid), 2);
+    const nextStatus = nextDue <= 0 ? 'paid' : 'partial';
+
+    setSales((prev) =>
+      prev.map((s) =>
+        s.id === saleId
+          ? {
+              ...s,
+              paidAmount: nextPaid,
+              dueAmount: nextDue,
+              paymentStatus: nextStatus,
+              linkedTxIds: linkedTxId ? [...(s.linkedTxIds || []), linkedTxId] : s.linkedTxIds
+            }
+          : s
+      )
+    );
+
+    recordHistory({
+      category: 'sale',
+      action: 'sale_payment',
+      subjectName: existing.customerName,
+      amount: payAmt,
+      detail: `${existing.invoiceNo} • ${paymentMode.toUpperCase()}`,
+      snapshot: { saleId, prevSale: existing, linkedTxId, linkedCbId }
+    });
+    triggerHaptic('success');
+    return { paidAmount: nextPaid, dueAmount: nextDue, paymentStatus: nextStatus };
+  }, [addTransaction, recordHistory]);
+
+  const deleteSale = useCallback((saleId) => {
+    const sale = salesRef.current.find((s) => s.id === saleId);
+    if (!sale) return null;
+
+    // Restore stock
+    if (Array.isArray(sale.stockAdjustments) && sale.stockAdjustments.length > 0) {
+      setCatalog((prev) =>
+        prev.map((it) => {
+          const restored = sale.stockAdjustments
+            .filter((a) => a.itemId === it.id)
+            .reduce((s, a) => s + a.delta, 0);
+          if (!restored) return it;
+          return { ...it, stockQty: cleanNum((Number(it.stockQty) || 0) + restored, 3) };
+        })
+      );
+    }
+
+    // Remove linked transactions / cashbook entry
+    const txSnap = [];
+    if (Array.isArray(sale.linkedTxIds) && sale.linkedTxIds.length > 0) {
+      const idSet = new Set(sale.linkedTxIds);
+      txSnap.push(...transactionsRef.current.filter((t) => idSet.has(t.id)));
+      setTransactions((prev) => prev.filter((t) => !idSet.has(t.id)));
+    }
+    const cbSnap = sale.linkedCashbookId
+      ? cashbookRef.current.find((e) => e.id === sale.linkedCashbookId) || null
+      : null;
+    if (cbSnap) {
+      setCashbook((prev) => prev.filter((e) => e.id !== cbSnap.id));
+    }
+
+    setSales((prev) => prev.filter((s) => s.id !== saleId));
+    recordHistory({
+      category: 'sale',
+      action: 'sale_delete',
+      subjectName: sale.customerName,
+      amount: sale.grandTotal,
+      detail: sale.invoiceNo,
+      snapshot: { sale, txSnap, cbSnap }
+    });
+    triggerHaptic('heavy');
+    return { sale, txSnap, cbSnap };
+  }, [recordHistory]);
+
+  const restoreDeletedSale = useCallback((snap) => {
+    if (!snap?.sale?.id) return;
+    const { sale, txSnap = [], cbSnap = null } = snap;
+    setSales((prev) => (prev.some((s) => s.id === sale.id) ? prev : [sale, ...prev]));
+    if (txSnap.length > 0) {
+      setTransactions((prev) => {
+        const ids = new Set(prev.map((t) => t.id));
+        return [...txSnap.filter((t) => !ids.has(t.id)), ...prev];
+      });
+    }
+    if (cbSnap) {
+      setCashbook((prev) => (prev.some((e) => e.id === cbSnap.id) ? prev : [cbSnap, ...prev]));
+    }
+    if (Array.isArray(sale.stockAdjustments) && sale.stockAdjustments.length > 0) {
+      setCatalog((prev) =>
+        prev.map((it) => {
+          const deduct = sale.stockAdjustments
+            .filter((a) => a.itemId === it.id)
+            .reduce((s, a) => s + a.delta, 0);
+          if (!deduct) return it;
+          return { ...it, stockQty: Math.max(0, cleanNum((Number(it.stockQty) || 0) - deduct, 3)) };
+        })
+      );
+    }
+    markHistoryUndoneByMatch((h) => h.action === 'sale_delete' && h.snapshot?.sale?.id === sale.id);
+    triggerHaptic('success');
+  }, [markHistoryUndoneByMatch]);
+
   // Shop Profile & Settings
   const setupShop = useCallback((details) => {
     const prevShop = shopRef.current;
@@ -722,7 +1148,9 @@ export const KhataProvider = ({ children }) => {
     const prevSnapshot = {
       prevCustomers: customersRef.current.map(stripLargeFields),
       prevTransactions: transactionsRef.current,
-      prevCashbook: cashbookRef.current
+      prevCashbook: cashbookRef.current,
+      prevCatalog: catalogRef.current,
+      prevSales: salesRef.current
     };
     const countLabel = `${customersRef.current.length} • ${transactionsRef.current.length}`;
     const fit = jsonSize(prevSnapshot) < MAX_SNAPSHOT_BYTES;
@@ -731,12 +1159,16 @@ export const KhataProvider = ({ children }) => {
       localStorage.removeItem('altum_customers');
       localStorage.removeItem('altum_transactions');
       localStorage.removeItem('altum_cashbook');
+      localStorage.removeItem('altum_catalog');
+      localStorage.removeItem('altum_sales');
     } catch {
       // ignore
     }
     setCustomersRaw([]);
     setTransactions([]);
     setCashbook([]);
+    setCatalog([]);
+    setSales([]);
     recordHistory({
       category: 'settings',
       action: 'purge_all',
@@ -753,12 +1185,14 @@ export const KhataProvider = ({ children }) => {
       shop,
       customers: customersRaw,
       transactions,
-      cashbook
+      cashbook,
+      catalog,
+      sales
     });
     setShop((prev) => ({ ...prev, lastBackupAt: exportedAt }));
     triggerHaptic('success');
     return exportedAt;
-  }, [shop, customersRaw, transactions, cashbook]);
+  }, [shop, customersRaw, transactions, cashbook, catalog, sales]);
 
   const restoreFromBackup = useCallback((parsed, mode = 'merge') => {
     const incomingCusts = (parsed.customers || []).map(normalizeCustomer);
@@ -766,11 +1200,19 @@ export const KhataProvider = ({ children }) => {
     const incomingCb = Array.isArray(parsed.cashbook)
       ? parsed.cashbook.map((e) => ({ ...e, id: e.id || makeId('cb'), amount: Math.abs(Number(e.amount) || 0) }))
       : [];
+    const incomingCatalog = Array.isArray(parsed.catalog)
+      ? parsed.catalog.map((it) => ({ ...it, id: it.id || makeId('item') }))
+      : [];
+    const incomingSales = Array.isArray(parsed.sales)
+      ? parsed.sales.map((s) => ({ ...s, id: s.id || makeId('sale') }))
+      : [];
 
     const prevSnapshot = {
       prevCustomers: customersRef.current.map(stripLargeFields),
       prevTransactions: transactionsRef.current,
-      prevCashbook: cashbookRef.current
+      prevCashbook: cashbookRef.current,
+      prevCatalog: catalogRef.current,
+      prevSales: salesRef.current
     };
     const fit = jsonSize(prevSnapshot) < MAX_SNAPSHOT_BYTES;
 
@@ -779,6 +1221,8 @@ export const KhataProvider = ({ children }) => {
       setCustomersRaw(incomingCusts);
       setTransactions(incomingTxs);
       setCashbook(incomingCb);
+      setCatalog(incomingCatalog);
+      setSales(incomingSales);
     } else {
       if (parsed.shop && !shopRef.current.isConfigured) {
         setShop({ ...INITIAL_SHOP, ...parsed.shop, isConfigured: true });
@@ -794,6 +1238,14 @@ export const KhataProvider = ({ children }) => {
       setCashbook((prev) => {
         const ids = new Set(prev.map((e) => e.id));
         return [...prev, ...incomingCb.filter((e) => !ids.has(e.id))];
+      });
+      setCatalog((prev) => {
+        const ids = new Set(prev.map((it) => it.id));
+        return [...prev, ...incomingCatalog.filter((it) => !ids.has(it.id))];
+      });
+      setSales((prev) => {
+        const ids = new Set(prev.map((s) => s.id));
+        return [...prev, ...incomingSales.filter((s) => !ids.has(s.id))];
       });
     }
 
@@ -898,11 +1350,86 @@ export const KhataProvider = ({ children }) => {
           setShop((prev) => ({ ...prev, ...s.before }));
         }
         break;
+      case 'item_add':
+        if (s.itemId) {
+          setCatalog((prev) => prev.filter((it) => it.id !== s.itemId));
+        }
+        break;
+      case 'item_edit':
+        if (s.itemId && s.before) {
+          setCatalog((prev) => prev.map((it) => (it.id === s.itemId ? s.before : it)));
+        }
+        break;
+      case 'item_restock':
+        if (s.itemId && s.prevQty != null) {
+          setCatalog((prev) => prev.map((it) => (it.id === s.itemId ? { ...it, stockQty: s.prevQty } : it)));
+        }
+        break;
+      case 'item_delete':
+        if (s.item?.id) {
+          setCatalog((prev) => (prev.some((it) => it.id === s.item.id) ? prev : [s.item, ...prev]));
+        }
+        break;
+      case 'sale_add':
+        if (s.sale?.id) {
+          setSales((prev) => prev.filter((sl) => sl.id !== s.sale.id));
+          if (Array.isArray(s.linkedTxIds) && s.linkedTxIds.length > 0) {
+            const idSet = new Set(s.linkedTxIds);
+            setTransactions((prev) => prev.filter((t) => !idSet.has(t.id)));
+          }
+          if (s.linkedCashbookId) {
+            setCashbook((prev) => prev.filter((e) => e.id !== s.linkedCashbookId));
+          }
+          if (Array.isArray(s.stockAdjustments) && s.stockAdjustments.length > 0) {
+            setCatalog((prev) =>
+              prev.map((it) => {
+                const addBack = s.stockAdjustments
+                  .filter((a) => a.itemId === it.id)
+                  .reduce((sum, a) => sum + a.delta, 0);
+                return addBack ? { ...it, stockQty: cleanNum((Number(it.stockQty) || 0) + addBack, 3) } : it;
+              })
+            );
+          }
+        }
+        break;
+      case 'sale_payment':
+        if (s.saleId && s.prevSale) {
+          setSales((prev) => prev.map((sl) => (sl.id === s.saleId ? s.prevSale : sl)));
+          if (s.linkedTxId) setTransactions((prev) => prev.filter((t) => t.id !== s.linkedTxId));
+          if (s.linkedCbId) setCashbook((prev) => prev.filter((e) => e.id !== s.linkedCbId));
+        }
+        break;
+      case 'sale_delete':
+        if (s.sale?.id) {
+          setSales((prev) => (prev.some((sl) => sl.id === s.sale.id) ? prev : [s.sale, ...prev]));
+          if (Array.isArray(s.txSnap) && s.txSnap.length > 0) {
+            setTransactions((prev) => {
+              const ids = new Set(prev.map((t) => t.id));
+              return [...s.txSnap.filter((t) => !ids.has(t.id)), ...prev];
+            });
+          }
+          if (s.cbSnap) {
+            setCashbook((prev) => (prev.some((e) => e.id === s.cbSnap.id) ? prev : [s.cbSnap, ...prev]));
+          }
+          if (Array.isArray(s.sale.stockAdjustments) && s.sale.stockAdjustments.length > 0) {
+            setCatalog((prev) =>
+              prev.map((it) => {
+                const deduct = s.sale.stockAdjustments
+                  .filter((a) => a.itemId === it.id)
+                  .reduce((sum, a) => sum + a.delta, 0);
+                return deduct ? { ...it, stockQty: Math.max(0, cleanNum((Number(it.stockQty) || 0) - deduct, 3)) } : it;
+              })
+            );
+          }
+        }
+        break;
       case 'purge_all':
       case 'backup_restore':
         if (Array.isArray(s.prevCustomers)) setCustomersRaw(s.prevCustomers.map(normalizeCustomer));
         if (Array.isArray(s.prevTransactions)) setTransactions(s.prevTransactions.map(normalizeTransaction));
         if (Array.isArray(s.prevCashbook)) setCashbook(s.prevCashbook);
+        if (Array.isArray(s.prevCatalog)) setCatalog(s.prevCatalog);
+        if (Array.isArray(s.prevSales)) setSales(s.prevSales);
         break;
       default:
         return { ok: false, reason: 'unsupported' };
@@ -941,11 +1468,15 @@ export const KhataProvider = ({ children }) => {
         allAccounts,
         transactions,
         cashbook,
+        catalog,
+        sales,
         history,
         totalReceivables,
         totalPayables,
         todayCollected,
         todayGiven,
+        todaySalesStats,
+        lowStockItems,
         storageWarning,
         clearStorageWarning: () => setStorageWarning(false),
         setupShop,
@@ -966,6 +1497,16 @@ export const KhataProvider = ({ children }) => {
         addCashbookEntry,
         deleteCashbookEntry,
         restoreCashbookEntry,
+        addCatalogItem,
+        updateCatalogItem,
+        adjustItemStock,
+        deleteCatalogItem,
+        restoreDeletedCatalogItem,
+        loadStarterCatalog,
+        createSale,
+        recordSalePayment,
+        deleteSale,
+        restoreDeletedSale,
         purgeAllData,
         backupData,
         restoreFromBackup,

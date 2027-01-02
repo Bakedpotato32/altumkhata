@@ -98,7 +98,7 @@ export const GlassSelect = ({
                     <div className="min-w-0">
                       <div
                         className={`text-xs font-extrabold truncate ${
-                          isSelected ? 'text-blue-600' : 'text-ink'
+                          isSelected ? 'text-blue-600 dark:text-sky-300' : 'text-ink'
                         }`}
                       >
                         {opt.label}

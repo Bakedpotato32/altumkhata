@@ -12,18 +12,18 @@ export const SplashScreen = ({ exiting = false, onSkip }) => {
         exiting ? 'lg-splash-exit' : ''
       }`}
       style={{
-        background: 'linear-gradient(145deg, #1d4ed8 0%, #4338ca 52%, #6d28d9 100%)',
+        background: 'linear-gradient(140deg, #2563eb 0%, #6366f1 42%, #c026d3 78%, #f97316 100%)',
         pointerEvents: exiting ? 'none' : 'auto'
       }}
     >
-      {/* Subtle drifting aurora glow */}
+      {/* Subtle drifting poppy aurora glow */}
       <div
         className="absolute -top-24 -right-24 w-80 h-80 rounded-full animate-blob-1 pointer-events-none"
-        style={{ background: 'radial-gradient(circle, rgba(56, 189, 248, 0.34) 0%, transparent 70%)' }}
+        style={{ background: 'radial-gradient(circle, rgba(34, 211, 238, 0.42) 0%, transparent 70%)' }}
       />
       <div
         className="absolute -bottom-24 -left-24 w-80 h-80 rounded-full animate-blob-2 pointer-events-none"
-        style={{ background: 'radial-gradient(circle, rgba(244, 114, 182, 0.24) 0%, transparent 70%)' }}
+        style={{ background: 'radial-gradient(circle, rgba(251, 191, 36, 0.34) 0%, transparent 70%)' }}
       />
 
       {/* Top row */}

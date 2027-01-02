@@ -57,6 +57,8 @@ export const SettingsView = ({ onPinCreated }) => {
     allAccounts,
     transactions,
     cashbook,
+    catalog,
+    sales,
     archivedCustomers,
     setupShop,
     updateCustomTags,
@@ -698,7 +700,7 @@ export const SettingsView = ({ onPinCreated }) => {
           </div>
           <div className="flex justify-between text-[10px] font-semibold text-ink-muted tabular-nums">
             <span>
-              {allAccounts.length} {isHi ? 'खाते' : 'accounts'} • {transactions.length} {t.entries} • {cashbook.length} {t.cashbook}
+              {allAccounts.length} {isHi ? 'खाते' : 'accounts'} • {transactions.length} {t.entries} • {sales.length} {isHi ? 'बिल' : 'bills'} • {catalog.length} {isHi ? 'आइटम' : 'items'}
             </span>
             <span>
               {shop.lastBackupAt

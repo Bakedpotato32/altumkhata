@@ -34,6 +34,12 @@ import { ReceiptPreviewCard } from './ReceiptPreviewCard';
 import {
   RECEIPT_STYLES,
   RECEIPT_ACCENTS,
+  BADGE_PRESETS,
+  STAMP_OPTIONS,
+  QR_SIZES,
+  QR_FRAMES,
+  FONT_VIBES,
+  QR_CAPTION_PRESETS,
   FOOTER_PRESETS,
   DEFAULT_RECEIPT_PREFS,
   mergeReceiptPrefs,
@@ -135,8 +141,8 @@ export const ReceiptModal = ({
   );
 
   const theme = useMemo(
-    () => resolveReceiptTheme(styleId, prefs.accent),
-    [styleId, prefs.accent]
+    () => resolveReceiptTheme(styleId, prefs.accent, prefs),
+    [styleId, prefs]
   );
 
   const model = useMemo(
@@ -236,7 +242,7 @@ export const ReceiptModal = ({
 
   const handleResetDefaults = () => {
     triggerHaptic('selection');
-    setStyleId('glass');
+    setStyleId('minimal');
     setPrefs({ ...DEFAULT_RECEIPT_PREFS });
     setCustomNote('');
     setCustomFooter(shop?.billFooter || '');
@@ -774,7 +780,170 @@ export const ReceiptModal = ({
                     </div>
                   </section>
 
-                  {/* 4. Show / Hide Details */}
+                  {/* 4. QR Code Studio & Style Details */}
+                  <section className="lg-surface rounded-[22px] p-3.5 space-y-3">
+                    <span className="block text-xs font-extrabold text-ink flex items-center gap-1.5">
+                      <QrCode className="w-3.5 h-3.5 text-indigo-600" />
+                      {isHi ? 'QR कोड और टाइपोग्राफी' : 'QR Studio & Look'}
+                    </span>
+
+                    <div>
+                      <span className="block text-[10px] font-bold text-ink-muted mb-1">
+                        {isHi ? 'QR कोड साइज़' : 'QR Code Size'}
+                      </span>
+                      <GlassSegmentedControl
+                        size="sm"
+                        value={prefs.qrSize}
+                        onChange={(v) => updatePref('qrSize', v)}
+                        options={QR_SIZES.map((s) => ({ value: s.id, label: isHi ? s.labelHi : s.labelEn }))}
+                      />
+                    </div>
+
+                    <div>
+                      <span className="block text-[10px] font-bold text-ink-muted mb-1">
+                        {isHi ? 'QR फ़्रेम स्टाइल' : 'QR Frame Style'}
+                      </span>
+                      <GlassSegmentedControl
+                        size="sm"
+                        value={prefs.qrFrame}
+                        onChange={(v) => updatePref('qrFrame', v)}
+                        options={QR_FRAMES.map((f) => ({ value: f.id, label: isHi ? f.labelHi : f.labelEn }))}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <span className="block text-[10px] font-bold text-ink-muted mb-1">
+                          {isHi ? 'हेडर लेआउट' : 'Header Align'}
+                        </span>
+                        <GlassSegmentedControl
+                          size="sm"
+                          value={prefs.headerAlign}
+                          onChange={(v) => updatePref('headerAlign', v)}
+                          options={[
+                            { value: 'split', label: isHi ? 'साइड' : 'Split' },
+                            { value: 'centered', label: isHi ? 'सेंटर' : 'Center' }
+                          ]}
+                        />
+                      </div>
+                      <div>
+                        <span className="block text-[10px] font-bold text-ink-muted mb-1">
+                          {isHi ? 'कोने / बॉर्डर' : 'Corners'}
+                        </span>
+                        <GlassSegmentedControl
+                          size="sm"
+                          value={prefs.corners}
+                          onChange={(v) => updatePref('corners', v)}
+                          options={[
+                            { value: 'rounded', label: isHi ? 'गोल' : 'Soft' },
+                            { value: 'sharp', label: isHi ? 'शार्प' : 'Sharp' }
+                          ]}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <span className="block text-[10px] font-bold text-ink-muted mb-1">
+                          {isHi ? 'फ़ॉन्ट स्टाइल' : 'Font Vibe'}
+                        </span>
+                        <GlassSegmentedControl
+                          size="sm"
+                          value={prefs.fontVibe}
+                          onChange={(v) => updatePref('fontVibe', v)}
+                          options={FONT_VIBES.map((f) => ({ value: f.id, label: isHi ? f.labelHi : f.labelEn }))}
+                        />
+                      </div>
+                      <div>
+                        <span className="block text-[10px] font-bold text-ink-muted mb-1">
+                          {isHi ? 'रुपये चिह्न' : 'Currency'}
+                        </span>
+                        <GlassSegmentedControl
+                          size="sm"
+                          value={prefs.currencyStyle}
+                          onChange={(v) => updatePref('currencyStyle', v)}
+                          options={[
+                            { value: 'symbol', label: '₹' },
+                            { value: 'rs', label: 'Rs.' }
+                          ]}
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <span className="block text-[10px] font-bold text-ink-muted mb-1">
+                        {isHi ? 'स्टैम्प / मुहर (Stamp)' : 'Status Stamp'}
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {STAMP_OPTIONS.map((st) => (
+                          <button
+                            key={st.id}
+                            type="button"
+                            onClick={() => updatePref('stamp', st.id)}
+                            className={`px-2.5 py-1 rounded-full text-[10px] font-bold press-btn ${
+                              prefs.stamp === st.id ? 'lg-pill-brand text-white' : 'lg-pill text-ink-secondary'
+                            }`}
+                          >
+                            {isHi ? st.labelHi : st.labelEn}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold text-ink-muted mb-1">
+                        {isHi ? 'बिल बैज / टैग (जैसे: CASH MEMO)' : 'Receipt Badge Label'}
+                      </label>
+                      <input
+                        type="text"
+                        value={prefs.badgeText}
+                        onChange={(e) => updatePref('badgeText', e.target.value)}
+                        placeholder={isHi ? 'वैकल्पिक (जैसे: टैक्स इनवॉइस)' : 'Optional (e.g. TAX INVOICE)'}
+                        className="w-full px-3 py-2 rounded-2xl lg-input text-xs font-semibold"
+                      />
+                      <div className="flex gap-1 flex-wrap mt-1.5">
+                        {(BADGE_PRESETS[model?.rLang || lang] || BADGE_PRESETS.en).map((b, i) => (
+                          <button
+                            key={i}
+                            type="button"
+                            onClick={() => updatePref('badgeText', b)}
+                            className={`px-2 py-0.5 rounded-full text-[9.5px] font-bold press-btn ${
+                              prefs.badgeText === b ? 'lg-pill-brand text-white' : 'lg-pill text-ink-secondary'
+                            }`}
+                          >
+                            {b || (isHi ? 'कोई नहीं' : 'None')}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold text-ink-muted mb-1">
+                        {isHi ? 'QR के नीचे का मैसेज' : 'QR Payment Caption'}
+                      </label>
+                      <input
+                        type="text"
+                        value={prefs.qrCaption}
+                        onChange={(e) => updatePref('qrCaption', e.target.value)}
+                        placeholder={model.labels.scanToPay}
+                        className="w-full px-3 py-2 rounded-2xl lg-input text-xs font-semibold"
+                      />
+                      <div className="flex gap-1 flex-wrap mt-1.5">
+                        {(QR_CAPTION_PRESETS[model?.rLang || lang] || QR_CAPTION_PRESETS.en).map((c) => (
+                          <button
+                            key={c}
+                            type="button"
+                            onClick={() => updatePref('qrCaption', c)}
+                            className="px-2 py-0.5 rounded-full lg-pill text-[9.5px] font-bold text-ink-secondary press-btn"
+                          >
+                            {c}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* 5. Show / Hide Details */}
                   <section className="lg-surface rounded-[22px] p-3.5 space-y-2">
                     <span className="block text-xs font-extrabold text-ink pb-0.5">
                       {isHi ? 'रसीद में क्या-क्या दिखे' : 'Sections & Details'}
@@ -790,6 +959,21 @@ export const ReceiptModal = ({
                       checked={prefs.showShopInfo}
                       onChange={(v) => updatePref('showShopInfo', v)}
                       label={isHi ? 'दुकान का फ़ोन व एड्रेस' : 'Shop phone & address'}
+                    />
+                    <GlassToggle
+                      checked={prefs.showTime}
+                      onChange={(v) => updatePref('showTime', v)}
+                      label={isHi ? 'तारीख के साथ समय दिखाएं' : 'Show timestamp'}
+                    />
+                    <GlassToggle
+                      checked={prefs.showUpiId}
+                      onChange={(v) => updatePref('showUpiId', v)}
+                      label={isHi ? 'QR के नीचे UPI ID लिखें' : 'Show UPI ID text'}
+                    />
+                    <GlassToggle
+                      checked={prefs.showAppsLine}
+                      onChange={(v) => updatePref('showAppsLine', v)}
+                      label={isHi ? 'GPay • PhonePe लाइन' : 'Show UPI apps line'}
                     />
                     {prefs.mode === 'full' && (
                       <>

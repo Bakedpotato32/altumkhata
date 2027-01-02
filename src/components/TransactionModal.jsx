@@ -23,9 +23,11 @@ import { GlassSheet } from './GlassSheet';
 import { GlassSegmentedControl } from './GlassSegmentedControl';
 import { GlassDatePicker } from './GlassDatePicker';
 import { GlassDialog } from './GlassDialog';
+import { GlassSelect } from './GlassSelect';
 import { useLanguage, formatLocalYMD, parseLocalDate } from '../context/LanguageContext';
 import { formatCurrency, sendDirectWhatsAppInvoice } from '../utils/whatsapp';
 import { triggerHaptic } from '../utils/haptics';
+import { UNIT_LIST, computeLineItem, getUnitLabel, formatQtyNumber } from '../utils/units';
 
 const QUICK_AMOUNTS = [50, 100, 200, 500, 1000];
 
@@ -88,6 +90,7 @@ export const TransactionModal = ({
   customers = [],
   shop = {},
   transactions = [],
+  catalog = [],
   preSelectedCustomerId = null,
   editingTransaction = null,
   onAddTransaction,
@@ -134,8 +137,8 @@ export const TransactionModal = ({
   const [datePickerTarget, setDatePickerTarget] = useState(null); // 'tx' | 'promise' | null
   const [confirmSave, setConfirmSave] = useState(null); // { alsoSendWhatsApp: boolean } | null
 
-  // Itemized Bill state
-  const [items, setItems] = useState([{ name: '', qty: '1', rate: '' }]);
+  // Itemized Bill state (supports weight, units & bulk like 500kg / 1000kg!)
+  const [items, setItems] = useState([{ name: '', qty: '1', unit: 'kg', rate: '' }]);
 
   // Initialize state cleanly whenever sheet opens (doesn't reset on unrelated shop updates)
   const editingTxId = editingTransaction?.id || null;
@@ -160,13 +163,14 @@ export const TransactionModal = ({
         setItems(
           tx.items.map((it) => ({
             name: it.name || '',
-            qty: String(it.qty ?? 1),
+            qty: String(it.netQty ?? it.qty ?? 1),
+            unit: it.unit || 'kg',
             rate: String(it.rate ?? '')
           }))
         );
       } else {
         setEntryMode('quick');
-        setItems([{ name: '', qty: '1', rate: '' }]);
+        setItems([{ name: '', qty: '1', unit: 'kg', rate: '' }]);
       }
     } else {
       const nextType = initialType || 'diya';
@@ -181,7 +185,7 @@ export const TransactionModal = ({
       setNextPromiseDate('');
       setEntryMode('quick');
       setShowCalc(false);
-      setItems([{ name: '', qty: '1', rate: '' }]);
+      setItems([{ name: '', qty: '1', unit: 'kg', rate: '' }]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, initialType, preSelectedCustomerId, editingTxId]);
@@ -252,11 +256,24 @@ export const TransactionModal = ({
   };
   const addItemRow = () => {
     triggerHaptic('light');
-    setItems((prev) => [...prev, { name: '', qty: '1', rate: '' }]);
+    setItems((prev) => [...prev, { name: '', qty: '1', unit: 'kg', rate: '' }]);
+  };
+  const addCatalogQuickItem = (cat) => {
+    triggerHaptic('selection');
+    setItems((prev) => {
+      const nextRow = {
+        name: cat.name,
+        qty: '1',
+        unit: cat.unit || 'kg',
+        rate: String(cat.sellPrice || '')
+      };
+      if (prev.length === 1 && !prev[0].name.trim() && !prev[0].rate) return [nextRow];
+      return [...prev, nextRow];
+    });
   };
   const removeItemRow = (idx) => {
     triggerHaptic('selection');
-    setItems((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : [{ name: '', qty: '1', rate: '' }]));
+    setItems((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : [{ name: '', qty: '1', unit: 'kg', rate: '' }]));
   };
 
   const executeTransactionCommit = (alsoSendWhatsApp = false) => {
@@ -266,18 +283,32 @@ export const TransactionModal = ({
       entryMode === 'items'
         ? items
             .filter((it) => (Number(it.rate) || 0) > 0 && (Number(it.qty) || 0) > 0)
-            .map((it) => ({
-              name: it.name.trim() || (isHi ? 'सामान' : 'Item'),
-              qty: Number(it.qty) || 1,
-              rate: Number(it.rate) || 0,
-              total: Math.round((Number(it.qty) || 1) * (Number(it.rate) || 0) * 100) / 100
-            }))
+            .map((it) => {
+              const u = it.unit || 'kg';
+              const calc = computeLineItem({
+                qty: Number(it.qty) || 1,
+                unit: u,
+                rate: Number(it.rate) || 0,
+                priceUnit: u
+              });
+              return {
+                name: it.name.trim() || (isHi ? 'सामान' : 'Item'),
+                qty: calc.netQty,
+                netQty: calc.netQty,
+                rawQty: calc.rawQty,
+                unit: u,
+                priceUnit: u,
+                weightKg: calc.weightKg,
+                rate: Number(it.rate) || 0,
+                total: calc.total
+              };
+            })
         : [];
 
     const autoNote =
       note.trim() ||
       (cleanItems.length > 0
-        ? cleanItems.map((it) => `${it.name} (${it.qty}×₹${it.rate})`).join(', ')
+        ? cleanItems.map((it) => `${it.name} (${formatQtyNumber(it.qty)} ${getUnitLabel(it.unit, lang)} × ₹${it.rate})`).join(', ')
         : '');
 
     const todayYmd = formatLocalYMD(new Date());
@@ -772,44 +803,95 @@ export const TransactionModal = ({
               )}
             </div>
           ) : (
-            /* Itemized Bill Mode */
-            <div className="space-y-2 p-3 rounded-2xl lg-surface">
+            /* Itemized Bill Mode with weight units & bulk presets */
+            <div className="space-y-2.5 p-3 rounded-[22px] lg-surface">
+              {catalog.length > 0 && (
+                <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                  {catalog.map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => addCatalogQuickItem(cat)}
+                      className="px-2.5 py-1 rounded-full lg-pill text-[10px] font-bold text-ink inline-flex items-center gap-1 whitespace-nowrap shrink-0 press-btn"
+                    >
+                      <span>{cat.emoji || '📦'}</span>
+                      <span>{cat.name}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
               {items.map((it, idx) => (
-                <div key={idx} className="grid grid-cols-[1fr_54px_76px_28px] gap-1.5 items-center">
-                  <input
-                    type="text"
-                    placeholder={isHi ? 'सामान' : 'Item'}
-                    value={it.name}
-                    onChange={(e) => updateItem(idx, 'name', e.target.value)}
-                    className="px-2.5 py-2 rounded-xl lg-input text-xs font-semibold min-w-0"
-                  />
-                  <input
-                    type="number"
-                    step="any"
-                    min="0"
-                    inputMode="decimal"
-                    placeholder={isHi ? 'Qty' : 'Qty'}
-                    value={it.qty}
-                    onChange={(e) => updateItem(idx, 'qty', e.target.value)}
-                    className="px-2 py-2 rounded-xl lg-input text-xs font-bold text-center tabular-nums"
-                  />
-                  <input
-                    type="number"
-                    step="any"
-                    min="0"
-                    inputMode="decimal"
-                    placeholder="₹"
-                    value={it.rate}
-                    onChange={(e) => updateItem(idx, 'rate', e.target.value)}
-                    className="px-2 py-2 rounded-xl lg-input text-xs font-bold text-right tabular-nums"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => removeItemRow(idx)}
-                    className="w-7 h-7 rounded-lg text-rose-500 flex items-center justify-center active:scale-90"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                <div key={idx} className="p-2.5 rounded-[16px] lg-subtile space-y-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      placeholder={isHi ? 'सामान का नाम' : 'Item name'}
+                      value={it.name}
+                      onChange={(e) => updateItem(idx, 'name', e.target.value)}
+                      className="flex-1 px-2.5 py-1.5 rounded-xl lg-input text-xs font-bold min-w-0"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeItemRow(idx)}
+                      className="w-7 h-7 rounded-lg text-rose-500 flex items-center justify-center active:scale-90 shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-[1fr_auto_1fr] gap-1.5 items-center">
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      inputMode="decimal"
+                      placeholder={isHi ? 'वज़न/Qty' : 'Qty'}
+                      value={it.qty}
+                      onChange={(e) => updateItem(idx, 'qty', e.target.value)}
+                      className="px-2.5 py-1.5 rounded-xl lg-input text-xs font-bold tabular-nums min-w-0"
+                    />
+                    <GlassSelect
+                      size="sm"
+                      showValueOnly
+                      title={isHi ? 'यूनिट चुनें' : 'Select Unit'}
+                      value={it.unit || 'kg'}
+                      onChange={(val) => updateItem(idx, 'unit', val)}
+                      options={UNIT_LIST.map((u) => ({
+                        value: u.id,
+                        label: isHi ? u.shortHi : u.shortEn,
+                        subtitle: isHi ? u.labelHi : u.labelEn
+                      }))}
+                      triggerClassName="!rounded-xl min-w-[70px] !py-1.5"
+                    />
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      inputMode="decimal"
+                      placeholder={`₹/${getUnitLabel(it.unit || 'kg', lang)}`}
+                      value={it.rate}
+                      onChange={(e) => updateItem(idx, 'rate', e.target.value)}
+                      className="px-2.5 py-1.5 rounded-xl lg-input text-xs font-bold text-right tabular-nums min-w-0"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-1 flex-wrap">
+                    {[1, 5, 50, 100, 500, 1000].map((q) => (
+                      <button
+                        key={q}
+                        type="button"
+                        onClick={() => {
+                          triggerHaptic('selection');
+                          updateItem(idx, 'qty', String(q));
+                          if (q >= 50) updateItem(idx, 'unit', 'kg');
+                        }}
+                        className="px-2 py-0.5 rounded-full bg-amber-500/12 text-amber-700 dark:text-amber-300 text-[9px] font-extrabold tabular-nums press-btn"
+                      >
+                        {q}{q >= 50 ? 'kg' : ''}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               ))}
 
