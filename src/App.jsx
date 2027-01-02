@@ -509,6 +509,8 @@ export function App() {
         customer={liveReceiptCustomer}
         shop={shop}
         transactions={transactions}
+        onUpdateCustomer={updateCustomer}
+        onUpdateShop={setupShop}
       />
 
       <GlassDialog

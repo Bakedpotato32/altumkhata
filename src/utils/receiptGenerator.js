@@ -1,9 +1,9 @@
 import { registerPlugin, Capacitor } from '@capacitor/core';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
-import { domToPng } from 'modern-screenshot';
 import { jsPDF } from 'jspdf';
 import { formatCurrency, getUpiUri, sendDirectWhatsAppInvoice } from './whatsapp';
+import { renderReceiptToDataUrl } from './receiptCanvas';
 
 const DirectWhatsApp = registerPlugin('DirectWhatsApp');
 
@@ -38,67 +38,95 @@ const dataUrlToBlob = (dataUrl) => {
   return new Blob([bytes], { type: mime });
 };
 
-export const buildReceiptCaption = ({ customer, shop, lang = 'hi' }) => {
-  if (!customer) return 'AltumKhata Digital Receipt';
-  const balance = Number(customer.balance) || 0;
-  const greeting = customer.nickname ? `${customer.name} (${customer.nickname})` : customer.name;
-  const upiLink =
-    shop?.upiId && balance > 0
-      ? getUpiUri({ upiId: shop.upiId, shopName: shop.shopName, amount: balance })
-      : '';
+/**
+ * Builds a clean WhatsApp caption that accurately reflects cleared, advance,
+ * due, and latest-entry-slip states in the chosen receipt language.
+ */
+export const buildReceiptCaption = ({ model, customer, shop, lang = 'hi' }) => {
+  const rLang = model?.rLang || lang || 'hi';
+  const cName = model?.customer?.name || customer?.name || 'Customer';
+  const cNick = model?.customer?.nickname || customer?.nickname || '';
+  const greeting = cNick ? `${cName} (${cNick})` : cName;
+  const shopName = model?.shop?.shopName || shop?.shopName || (rLang === 'hi' ? 'किराना स्टोर' : 'Store');
+  const ownerName = model?.shop?.ownerName || shop?.ownerName || '';
+  const shopPhone = model?.shop?.phone || shop?.phone || '';
+  const upiId = model?.shop?.upiId || shop?.upiId || '';
+  const due = model ? model.totals.due : Number(customer?.balance) || 0;
+  const isCleared = due === 0;
+  const isAdvance = due < 0;
+  const dueAbs = formatCurrency(Math.abs(due));
+  const upiLink = upiId && due > 0 ? getUpiUri({ upiId, shopName, amount: due }) : '';
+  const note = model?.customNote || '';
 
-  if (lang === 'hi') {
+  if (rLang === 'hi') {
+    let statusLine = `💰 *कुल बाकी हिसाब: ${dueAbs}*`;
+    if (isCleared) statusLine = `✅ *पूरा हिसाब क्लियर (₹0)*`;
+    if (isAdvance) statusLine = `🟢 *एडवांस जमा: ${dueAbs}*`;
+
+    let slipLine = '';
+    if (model?.isLatestMode && model.latestSlip?.tx) {
+      const ltx = model.latestSlip.tx;
+      const dir = ltx.type === 'diya' ? 'उधार +' : 'जमा −';
+      slipLine = `\n📝 *ताज़ा एंट्री:* ${ltx.tag} (${dir}${formatCurrency(ltx.amount)})`;
+    }
+
     return (
       `🙏 *नमस्ते ${greeting} जी!*\n\n` +
-      `🏪 *${shop?.shopName || 'किराना स्टोर'}* की उधार खाता पर्ची संलग्न है।\n` +
-      `💰 *कुल बाकी हिसाब: ${formatCurrency(balance)}*\n` +
+      `🏪 *${shopName}* की ${model?.isLatestMode ? 'ताज़ा एंट्री स्लिप' : 'उधार खाता पर्ची'} संलग्न है।` +
+      (model?.receiptNo ? ` (#${model.receiptNo})` : '') +
+      slipLine +
+      `\n${statusLine}\n` +
+      (note ? `\n📌 _${note}_\n` : '') +
       (upiLink ? `\n💳 *ऑनलाइन UPI से तुरंत पे करें:*\n${upiLink}\n` : '') +
-      `\nधन्यवाद! 🙏\n_दुकानदार: ${shop?.ownerName || ''}${shop?.phone ? ` (${shop.phone})` : ''}_`
+      `\nधन्यवाद! 🙏\n_${ownerName || shopName}${shopPhone ? ` (${shopPhone})` : ''}_`
     );
+  }
+
+  let statusLine = `💰 *Total Pending Due: ${dueAbs}*`;
+  if (isCleared) statusLine = `✅ *All Settled (₹0 due)*`;
+  if (isAdvance) statusLine = `🟢 *Advance Credit: ${dueAbs}*`;
+
+  let slipLine = '';
+  if (model?.isLatestMode && model.latestSlip?.tx) {
+    const ltx = model.latestSlip.tx;
+    const dir = ltx.type === 'diya' ? 'Credit +' : 'Paid −';
+    slipLine = `\n📝 *Latest Entry:* ${ltx.tag} (${dir}${formatCurrency(ltx.amount)})`;
   }
 
   return (
     `🙏 *Hello ${greeting} ji!*\n\n` +
-    `🏪 Attached is your credit receipt slip from *${shop?.shopName || 'Store'}*.\n` +
-    `💰 *Total Pending Due: ${formatCurrency(balance)}*\n` +
+    `🏪 Attached is your ${model?.isLatestMode ? 'latest entry slip' : 'account statement'} from *${shopName}*.` +
+    (model?.receiptNo ? ` (#${model.receiptNo})` : '') +
+    slipLine +
+    `\n${statusLine}\n` +
+    (note ? `\n📌 _${note}_\n` : '') +
     (upiLink ? `\n💳 *Pay instantly via UPI:*\n${upiLink}\n` : '') +
-    `\nThank you! 🙏\n_Store Owner: ${shop?.ownerName || ''}${shop?.phone ? ` (${shop.phone})` : ''}_`
+    `\nThank you! 🙏\n_${ownerName || shopName}${shopPhone ? ` (${shopPhone})` : ''}_`
   );
 };
 
-export const captureCanvasToDataUrl = async (canvasElementId) => {
-  const node = document.getElementById(canvasElementId);
-  if (!node) throw new Error('Receipt canvas element not found');
-
-  const dataUrl = await domToPng(node, {
-    scale: 2,
-    backgroundColor: '#ffffff',
-    quality: 0.95,
-    font: false,
-    timeout: 5000
-  });
-
-  if (!dataUrl || !dataUrl.startsWith('data:image/')) {
-    throw new Error('Could not render receipt image');
-  }
-  return dataUrl;
+export const generateReceiptImage = async ({ model, theme, qrCodeDataUrl = '' }) => {
+  return renderReceiptToDataUrl({ model, theme, qrCodeDataUrl });
 };
 
 /**
  * Direct WhatsApp Image Dispatch with Safe Fallbacks
  */
 export const exportReceiptImageAttachment = async ({
-  canvasElementId = 'virtual-receipt-canvas',
+  model,
+  theme,
+  qrCodeDataUrl = '',
   filename,
   customer,
   shop,
   transactions = [],
   lang = 'hi'
 }) => {
-  const dataUrl = await captureCanvasToDataUrl(canvasElementId);
-  const caption = buildReceiptCaption({ customer, shop, lang });
+  const { dataUrl } = await generateReceiptImage({ model, theme, qrCodeDataUrl });
+  const rLang = model?.rLang || lang;
+  const caption = buildReceiptCaption({ model, customer, shop, lang: rLang });
   const rawBase64 = dataUrl.split(',')[1];
-  const safeFilename = sanitizeFilename(customer?.name || filename, '_Khata_Slip.png');
+  const safeFilename = sanitizeFilename(model?.customer?.name || customer?.name || filename, '_Khata_Slip.png');
 
   if (Capacitor.isNativePlatform()) {
     const writeResult = await Filesystem.writeFile({
@@ -109,7 +137,7 @@ export const exportReceiptImageAttachment = async ({
 
     try {
       await DirectWhatsApp.shareImageToNumber({
-        phone: customer?.phone || '',
+        phone: model?.customer?.phone || customer?.phone || '',
         filePath: writeResult.uri,
         message: caption
       });
@@ -118,17 +146,15 @@ export const exportReceiptImageAttachment = async ({
       console.warn('DirectWhatsApp plugin fallback:', pluginErr);
       try {
         await Share.share({
-          title: `${customer?.name || 'Customer'} - Khata Slip`,
+          title: `${model?.customer?.name || customer?.name || 'Customer'} - Khata Slip`,
           text: caption,
           files: [writeResult.uri],
-          dialogTitle: lang === 'hi' ? 'WhatsApp पर रसीद भेजें' : 'Share Receipt'
+          dialogTitle: rLang === 'hi' ? 'WhatsApp पर रसीद भेजें' : 'Share Receipt'
         });
         return true;
       } catch (shareErr) {
-        if (isUserCancelError(shareErr)) {
-          return false;
-        }
-        sendDirectWhatsAppInvoice({ customer, shop, transactions, lang });
+        if (isUserCancelError(shareErr)) return false;
+        sendDirectWhatsAppInvoice({ customer, shop, transactions, lang: rLang });
         return true;
       }
     }
@@ -139,7 +165,7 @@ export const exportReceiptImageAttachment = async ({
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try {
       await navigator.share({
-        title: `${customer?.name || 'Customer'} - Khata Slip`,
+        title: `${model?.customer?.name || customer?.name || 'Customer'} - Khata Slip`,
         text: caption,
         files: [file]
       });
@@ -159,34 +185,136 @@ export const exportReceiptImageAttachment = async ({
   return true;
 };
 
+/**
+ * Opens the system share sheet (Telegram, Email, Print, Save to Photos, etc.)
+ */
+export const shareReceiptAnyApp = async ({
+  model,
+  theme,
+  qrCodeDataUrl = '',
+  customer,
+  shop,
+  lang = 'hi'
+}) => {
+  const { dataUrl } = await generateReceiptImage({ model, theme, qrCodeDataUrl });
+  const rLang = model?.rLang || lang;
+  const caption = buildReceiptCaption({ model, customer, shop, lang: rLang });
+  const rawBase64 = dataUrl.split(',')[1];
+  const safeFilename = sanitizeFilename(model?.customer?.name || customer?.name, '_Khata_Slip.png');
+
+  if (Capacitor.isNativePlatform()) {
+    const writeResult = await Filesystem.writeFile({
+      path: safeFilename,
+      data: rawBase64,
+      directory: Directory.Cache
+    });
+    try {
+      await Share.share({
+        title: `${model?.customer?.name || customer?.name || 'Customer'} - Khata Slip`,
+        text: caption,
+        files: [writeResult.uri],
+        dialogTitle: rLang === 'hi' ? 'रसीद शेयर करें' : 'Share Receipt'
+      });
+      return true;
+    } catch (shareErr) {
+      if (isUserCancelError(shareErr)) return false;
+      throw shareErr;
+    }
+  }
+
+  const blob = dataUrlToBlob(dataUrl);
+  const file = new File([blob], safeFilename, { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({
+        title: `${model?.customer?.name || customer?.name || 'Customer'} - Khata Slip`,
+        text: caption,
+        files: [file]
+      });
+      return true;
+    } catch (shareErr) {
+      if (isUserCancelError(shareErr)) return false;
+      throw shareErr;
+    }
+  }
+
+  const link = document.createElement('a');
+  link.download = safeFilename;
+  link.href = dataUrl;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  return true;
+};
+
+export const downloadReceiptPng = async ({
+  model,
+  theme,
+  qrCodeDataUrl = '',
+  customer,
+  shop,
+  lang = 'hi'
+}) => {
+  const { dataUrl } = await generateReceiptImage({ model, theme, qrCodeDataUrl });
+  const safeFilename = sanitizeFilename(model?.customer?.name || customer?.name, '_Khata_Slip.png');
+
+  if (Capacitor.isNativePlatform()) {
+    const rawBase64 = dataUrl.split(',')[1];
+    try {
+      await Filesystem.writeFile({
+        path: safeFilename,
+        data: rawBase64,
+        directory: Directory.Documents
+      });
+      return { savedTo: 'Documents', filename: safeFilename };
+    } catch {
+      const writeResult = await Filesystem.writeFile({
+        path: safeFilename,
+        data: rawBase64,
+        directory: Directory.Cache
+      });
+      await Share.share({
+        title: safeFilename,
+        files: [writeResult.uri],
+        dialogTitle: (model?.rLang || lang) === 'hi' ? 'PNG सेव करें' : 'Save PNG'
+      });
+      return { savedTo: 'Share', filename: safeFilename };
+    }
+  }
+
+  const link = document.createElement('a');
+  link.download = safeFilename;
+  link.href = dataUrl;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  return { savedTo: 'Download', filename: safeFilename };
+};
+
 export const exportReceiptPdf = async ({
-  canvasElementId = 'virtual-receipt-canvas',
+  model,
+  theme,
+  qrCodeDataUrl = '',
   filename,
   customer,
   shop,
   lang = 'hi'
 }) => {
-  const dataUrl = await captureCanvasToDataUrl(canvasElementId);
-  const caption = buildReceiptCaption({ customer, shop, lang });
-  const safeFilename = sanitizeFilename(customer?.name || filename, '_Khata_Bill.pdf');
+  const { dataUrl, width, height } = await generateReceiptImage({ model, theme, qrCodeDataUrl });
+  const rLang = model?.rLang || lang;
+  const caption = buildReceiptCaption({ model, customer, shop, lang: rLang });
+  const safeFilename = sanitizeFilename(model?.customer?.name || customer?.name || filename, '_Khata_Bill.pdf');
 
-  const img = await new Promise((resolve, reject) => {
-    const el = new Image();
-    el.onload = () => resolve(el);
-    el.onerror = () => reject(new Error('Failed to decode receipt image for PDF'));
-    el.src = dataUrl;
-  });
-
-  const width = Math.max(200, img.width / 2);
-  const height = Math.max(200, img.height / 2);
+  const pdfW = Math.max(200, width);
+  const pdfH = Math.max(200, height);
 
   const pdf = new jsPDF({
-    orientation: height >= width ? 'portrait' : 'landscape',
+    orientation: pdfH >= pdfW ? 'portrait' : 'landscape',
     unit: 'px',
-    format: [width, height]
+    format: [pdfW, pdfH]
   });
 
-  pdf.addImage(dataUrl, 'PNG', 0, 0, width, height);
+  pdf.addImage(dataUrl, 'PNG', 0, 0, pdfW, pdfH);
 
   if (Capacitor.isNativePlatform()) {
     const pdfBase64 = pdf.output('datauristring');
@@ -199,10 +327,10 @@ export const exportReceiptPdf = async ({
 
     try {
       await Share.share({
-        title: `${customer?.name || 'Customer'} - PDF Receipt`,
+        title: `${model?.customer?.name || customer?.name || 'Customer'} - PDF Receipt`,
         text: caption,
         files: [writeResult.uri],
-        dialogTitle: lang === 'hi' ? 'PDF रसीद शेयर करें' : 'Share PDF Receipt'
+        dialogTitle: rLang === 'hi' ? 'PDF रसीद शेयर करें' : 'Share PDF Receipt'
       });
       return true;
     } catch (shareErr) {

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { triggerHaptic } from '../utils/haptics';
 import { exportJsonBackup } from '../utils/export';
+import { DEFAULT_RECEIPT_PREFS } from '../utils/receiptModel';
 
 export const SHOP_TYPE_PRESETS = {
   kirana: {
@@ -57,6 +58,8 @@ const INITIAL_SHOP = {
   shopType: 'kirana',
   customTags: DEFAULT_TAGS,
   billFooter: '',
+  receiptStyle: 'glass',
+  receiptPrefs: DEFAULT_RECEIPT_PREFS,
   includeWatermark: true,
   defaultCreditLimit: 3000,
   lastBackupAt: null

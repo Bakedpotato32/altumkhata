@@ -649,8 +649,9 @@ export const OnboardingModal = ({ isOpen, onComplete }) => {
                 </div>
 
                 <div className="grid grid-cols-2 gap-1.5">
-                  {RECEIPT_STYLES.map((st) => {
+                  {RECEIPT_STYLES.map((st, idx) => {
                     const active = receiptStyle === st.id;
+                    const isOddLast = RECEIPT_STYLES.length % 2 === 1 && idx === RECEIPT_STYLES.length - 1;
                     return (
                       <button
                         key={st.id}
@@ -660,15 +661,27 @@ export const OnboardingModal = ({ isOpen, onComplete }) => {
                           setReceiptStyle(st.id);
                         }}
                         className={`px-2.5 py-2 rounded-2xl text-left press-btn border ${
+                          isOddLast ? 'col-span-2' : ''
+                        } ${
                           active
-                            ? 'bg-gradient-to-r from-blue-600/15 to-indigo-600/15 border-blue-500/50 shadow-sm'
+                            ? st.id === 'mono'
+                              ? 'bg-zinc-900 text-white border-zinc-900 shadow-sm'
+                              : 'bg-gradient-to-r from-blue-600/15 to-indigo-600/15 border-blue-500/50 shadow-sm'
                             : 'lg-input'
                         }`}
                       >
-                        <div className={`text-[11px] font-extrabold truncate ${active ? 'text-blue-600' : 'text-ink'}`}>
+                        <div
+                          className={`text-[11px] font-extrabold truncate ${
+                            active ? (st.id === 'mono' ? 'text-white' : 'text-blue-600 dark:text-sky-300') : 'text-ink'
+                          }`}
+                        >
                           {isHi ? st.labelHi : st.labelEn}
                         </div>
-                        <div className="text-[9px] text-ink-muted truncate mt-0.5">
+                        <div
+                          className={`text-[9px] truncate mt-0.5 ${
+                            active && st.id === 'mono' ? 'text-zinc-300' : 'text-ink-muted'
+                          }`}
+                        >
                           {isHi ? st.descHi : st.descEn}
                         </div>
                       </button>

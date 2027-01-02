@@ -37,7 +37,8 @@ import { GlassToggle } from './GlassToggle';
 import { GlassDialog } from './GlassDialog';
 import { GlassSheet } from './GlassSheet';
 import { PinLockScreen } from './PinLockScreen';
-import { RECEIPT_STYLES, ReceiptStylePreview } from './ReceiptStylePreview';
+import { RECEIPT_STYLES, RECEIPT_ACCENTS, ReceiptStylePreview } from './ReceiptStylePreview';
+import { mergeReceiptPrefs } from '../utils/receiptModel';
 import { compressImage } from '../utils/imageCompressor';
 import {
   parseAndValidateBackup,
@@ -82,6 +83,7 @@ export const SettingsView = ({ onPinCreated }) => {
   const [billFooter, setBillFooter] = useState(shop.billFooter || '');
   const [defaultLimit, setDefaultLimit] = useState(String(shop.defaultCreditLimit || 3000));
   const [receiptStyle, setReceiptStyle] = useState(shop.receiptStyle || 'glass');
+  const [receiptAccent, setReceiptAccent] = useState(shop.receiptPrefs?.accent || 'ocean');
 
   const [newTag, setNewTag] = useState('');
   const [isBackingUp, setIsBackingUp] = useState(false);
@@ -107,6 +109,7 @@ export const SettingsView = ({ onPinCreated }) => {
   useEffect(() => { setBillFooter(shop.billFooter || ''); }, [shop.billFooter]);
   useEffect(() => { setDefaultLimit(String(shop.defaultCreditLimit || 3000)); }, [shop.defaultCreditLimit]);
   useEffect(() => { setReceiptStyle(shop.receiptStyle || 'glass'); }, [shop.receiptStyle]);
+  useEffect(() => { setReceiptAccent(shop.receiptPrefs?.accent || 'ocean'); }, [shop.receiptPrefs?.accent]);
 
   const storage = estimateStorageUsage();
 
@@ -585,8 +588,9 @@ export const SettingsView = ({ onPinCreated }) => {
           </div>
 
           <div className="grid grid-cols-2 gap-1.5">
-            {RECEIPT_STYLES.map((st) => {
+            {RECEIPT_STYLES.map((st, idx) => {
               const active = receiptStyle === st.id;
+              const isOddLast = RECEIPT_STYLES.length % 2 === 1 && idx === RECEIPT_STYLES.length - 1;
               return (
                 <button
                   key={st.id}
@@ -597,15 +601,27 @@ export const SettingsView = ({ onPinCreated }) => {
                     setupShop({ receiptStyle: st.id });
                   }}
                   className={`px-2.5 py-2 rounded-2xl text-left transition-all active:scale-95 border ${
+                    isOddLast ? 'col-span-2' : ''
+                  } ${
                     active
-                      ? 'bg-gradient-to-r from-blue-600/15 to-indigo-600/15 border-blue-500/45 shadow-sm'
+                      ? st.id === 'mono'
+                        ? 'bg-zinc-900 text-white border-zinc-900 shadow-sm'
+                        : 'bg-gradient-to-r from-blue-600/15 to-indigo-600/15 border-blue-500/45 shadow-sm'
                       : 'lg-input'
                   }`}
                 >
-                  <div className={`text-[11px] font-extrabold truncate ${active ? 'text-blue-600' : 'text-ink'}`}>
+                  <div
+                    className={`text-[11px] font-extrabold truncate ${
+                      active ? (st.id === 'mono' ? 'text-white' : 'text-blue-600 dark:text-sky-300') : 'text-ink'
+                    }`}
+                  >
                     {isHi ? st.labelHi : st.labelEn}
                   </div>
-                  <div className="text-[9px] text-ink-muted truncate mt-0.5">
+                  <div
+                    className={`text-[9px] truncate mt-0.5 ${
+                      active && st.id === 'mono' ? 'text-zinc-300' : 'text-ink-muted'
+                    }`}
+                  >
                     {isHi ? st.descHi : st.descEn}
                   </div>
                 </button>
@@ -613,8 +629,43 @@ export const SettingsView = ({ onPinCreated }) => {
             })}
           </div>
 
+          {(RECEIPT_STYLES.find((s) => s.id === receiptStyle)?.supportsAccent) && (
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <span className="text-[10px] font-bold text-ink-muted">
+                {isHi ? 'बिल कलर थीम' : 'Bill Accent'}
+              </span>
+              <div className="flex items-center gap-1.5">
+                {RECEIPT_ACCENTS.map((acc) => {
+                  const selected = receiptAccent === acc.id;
+                  return (
+                    <button
+                      key={acc.id}
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic('selection');
+                        setReceiptAccent(acc.id);
+                        setupShop({
+                          receiptPrefs: {
+                            ...mergeReceiptPrefs(shop.receiptPrefs),
+                            accent: acc.id
+                          }
+                        });
+                      }}
+                      aria-label={acc.labelEn}
+                      className={`w-6 h-6 rounded-full press-btn border-2 transition-transform ${
+                        selected ? 'scale-110 border-white shadow-md ring-2 ring-blue-500/40' : 'border-white/60 opacity-80'
+                      }`}
+                      style={{ background: acc.swatch }}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <ReceiptStylePreview
             styleId={receiptStyle}
+            accentId={receiptAccent}
             shop={{ ...shop, shopName, ownerName, phone, billFooter }}
             lang={lang}
           />

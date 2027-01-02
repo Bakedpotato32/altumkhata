@@ -66,7 +66,7 @@ export const AddCustomerModal = ({
     if (!file) return;
     try {
       triggerHaptic('light');
-      const base64 = await compressImage(file, 200, 0.65);
+      const base64 = await compressImage(file, 240, 0.72);
       setPhoto(base64);
     } catch {
       // ignore invalid image

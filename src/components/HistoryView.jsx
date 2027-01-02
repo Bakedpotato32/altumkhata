@@ -46,6 +46,7 @@ const FIELD_LABELS = {
     billFooter: 'बिल फुटर',
     defaultCreditLimit: 'डिफ़ॉल्ट लिमिट',
     receiptStyle: 'बिल डिज़ाइन',
+    receiptPrefs: 'रसीद सेटिंग्स',
     customTags: 'टैग्स',
     pinEnabled: 'ऐप लॉक',
     logo: 'लोगो'
@@ -68,6 +69,7 @@ const FIELD_LABELS = {
     billFooter: 'Footer',
     defaultCreditLimit: 'Default Limit',
     receiptStyle: 'Bill Style',
+    receiptPrefs: 'Receipt Prefs',
     customTags: 'Tags',
     pinEnabled: 'PIN Lock',
     logo: 'Logo'
